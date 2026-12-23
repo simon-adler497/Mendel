@@ -1,0 +1,21 @@
+# Godot 4 cache & local editor data
+godot_project/.godot/
+godot_project/*.translation
+
+# Build outputs
+build/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+
+# Blender backups
+*.blend1
+*.blend2
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
