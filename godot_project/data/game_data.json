@@ -1,0 +1,434 @@
+{
+  "chapters": [
+    {
+      "id": "dominant_recessive",
+      "index": 1,
+      "unlock_after_chapter": "",
+      "unlock_required_orders": 0,
+      "title_entdecker": "Kapitel 1: Stark & Schwach (Dominant-Rezessiv)",
+      "title_forscher": "Kapitel 1: Dominant-rezessiver Erbgang",
+      "short_title": "1 · Dominant-Rezessiv",
+      "allele_legend_entdecker": "Fell: F = Blau (stark) · f = Gelb (schwach)   |   Ohren: O = Spitz (stark) · o = Rund   |   Schwanz: S = Buschig (stark) · s = Glatt",
+      "allele_legend_forscher": "Fell: F = Blau (dominant) · f = Gelb (rezessiv)   |   Ohren: O = Spitz (dom.) · o = Rund (rez.)   |   Schwanz: S = Buschig (dom.) · s = Glatt (rez.)",
+      "merksatz_entdecker": "Ein starkes Merkmal (Blau, F) überdeckt ein schwaches Merkmal (Gelb, f). Trotzdem kann das schwache Merkmal versteckt weitergegeben werden und in der nächsten Generation wieder auftauchen!",
+      "merksatz_forscher": "Im dominant-rezessiven Erbgang setzt sich das dominante Allel (F) im Phänotyp gegenüber dem rezessiven Allel (f) durch. Heterozygote Individuen (Ff) sind Konduktoren: Sie zeigen den dominanten Phänotyp, vererben aber auch das rezessive Allel (1.–3. Mendelsche Regel).",
+      "reflection_questions_entdecker": [
+        "Warum konnten zwei blaue Eltern trotzdem ein gelbes Junges bekommen?",
+        "Wie findest du bei einem blauen Geheimnis-Tier (F?) heraus, ob es reinerbig oder mischerbig ist?"
+      ],
+      "reflection_questions_forscher": [
+        "Erkläre mithilfe von Genotyp und Phänotyp, warum die 2. Mendelsche Regel bei Ff × Ff das Verhältnis 3 : 1 liefert.",
+        "Begründe, weshalb eine Testkreuzung immer mit einem homozygot rezessiven Partner (ff) durchgeführt wird."
+      ]
+    },
+    {
+      "id": "intermediate",
+      "index": 2,
+      "unlock_after_chapter": "dominant_recessive",
+      "unlock_required_orders": 3,
+      "title_entdecker": "Kapitel 2: Mischfarben (Intermediär)",
+      "title_forscher": "Kapitel 2: Intermediärer Erbgang",
+      "short_title": "2 · Intermediär",
+      "allele_legend_entdecker": "Fell: F¹ = Blau · F² = Gelb · F¹F² = Grün (Mischfarbe!)   |   Ohren: O = Spitz · o = Rund   |   Schwanz: S = Buschig · s = Glatt",
+      "allele_legend_forscher": "Fell: F¹ = Blau · F² = Gelb · F¹F² = Grün (intermediär)   |   Ohren: O = Spitz (dom.) · o = Rund (rez.)   |   Schwanz: S = Buschig (dom.) · s = Glatt (rez.)",
+      "merksatz_entdecker": "Hier ist keines der beiden Fell-Merkmale stärker als das andere: Trifft Blau (F¹) auf Gelb (F²), entsteht als Mischfarbe ein grünes Fell! Darum erkennt man mischerbige Tiere sofort.",
+      "merksatz_forscher": "Beim intermediären Erbgang ist kein Allel dominant. Heterozygote (F¹F²) zeigen einen Mischphänotyp (Grün). In der F2 spalten sich Genotyp und Phänotyp identisch im Verhältnis 1 : 2 : 1 (Blau : Grün : Gelb) auf.",
+      "reflection_questions_entdecker": [
+        "Worin unterscheidet sich ein mischerbiges Tier in Kapitel 2 von Kapitel 1?",
+        "Welche Farben entstehen, wenn du zwei grüne Plüschis miteinander paarst?"
+      ],
+      "reflection_questions_forscher": [
+        "Warum stimmt das Phänotyp-Verhältnis (1 : 2 : 1) in der F2 beim intermediären Erbgang mit dem Genotyp-Verhältnis überein?",
+        "Kann es beim intermediären Erbgang versteckte rezessive Allele für die Fellfarbe geben? Begründe."
+      ]
+    },
+    {
+      "id": "codominant",
+      "index": 3,
+      "unlock_after_chapter": "intermediate",
+      "unlock_required_orders": 2,
+      "title_entdecker": "Kapitel 3: Beide sichtbar (Kodominant)",
+      "title_forscher": "Kapitel 3: Kodominanter Erbgang",
+      "short_title": "3 · Kodominant",
+      "allele_legend_entdecker": "Fell: Fᴮ = Blau · Fᴳ = Gelb · FᴮFᴳ = Blau-Gelb gefleckt (beide sichtbar!)   |   Ohren: O = Spitz · o = Rund   |   Schwanz: S = Buschig · s = Glatt",
+      "allele_legend_forscher": "Fell: Fᴮ = Blau · Fᴳ = Gelb · FᴮFᴳ = Blau-Gelb gefleckt (kodominant)   |   Ohren: O = Spitz (dom.) · o = Rund (rez.)   |   Schwanz: S = Buschig (dom.) · s = Glatt (rez.)",
+      "merksatz_entdecker": "Bei diesem Erbgang zeigen sich beide Fellfarben gleichzeitig nebeneinander als Flecken! Nichts wird vermischt und nichts versteckt – man kann die Erbanlagen direkt am Fell ablesen.",
+      "merksatz_forscher": "Bei der Kodominanz werden beide Allele (Fᴮ und Fᴳ) im Heterozygoten unabhängig und vollständig nebeneinander ausgeprägt (Blau-Gelb gefleckt). Wie beim intermediären Erbgang ergibt FᴮFᴳ × FᴮFᴳ das 1 : 2 : 1-Verhältnis.",
+      "reflection_questions_entdecker": [
+        "Was ist der Unterschied zwischen Mischfarbe (Grün) und gefleckt (Blau-Gelb)?",
+        "Warum braucht man bei gefleckten Plüschis keine Testkreuzung für die Fellfarbe?"
+      ],
+      "reflection_questions_forscher": [
+        "Vergleiche intermediären und kodominanten Erbgang am Beispiel von F¹F² (Grün) und FᴮFᴳ (gefleckt).",
+        "Nenne ein bekanntes Beispiel aus der Humanbiologie für Kodominanz (Tipp: Blutgruppen)."
+      ]
+    }
+  ],
+  "customers": {
+    "pluesch_museum": {
+      "id": "pluesch_museum",
+      "name": "Herr Prof. Lindner",
+      "place": "Plüsch-Museum",
+      "bg_color": "#DCEEFB",
+      "accent_color": "#2D7DD2",
+      "skin_color": "#F3C9A8",
+      "hair_color": "#C7CDD6",
+      "accessory": "glasses"
+    },
+    "tier_fotografin": {
+      "id": "tier_fotografin",
+      "name": "Maya Weber",
+      "place": "Tier-Fotografin",
+      "bg_color": "#FDF0D5",
+      "accent_color": "#E08E2B",
+      "skin_color": "#C88E68",
+      "hair_color": "#2F221C",
+      "accessory": "camera"
+    },
+    "forschungsstation": {
+      "id": "forschungsstation",
+      "name": "Dr. Aylin Kaya",
+      "place": "Forschungsstation",
+      "bg_color": "#DFF5EA",
+      "accent_color": "#2F9E68",
+      "skin_color": "#E5B48E",
+      "hair_color": "#261E24",
+      "accessory": "labcoat"
+    },
+    "pluesch_cafe": {
+      "id": "pluesch_cafe",
+      "name": "Bäcker Emil",
+      "place": "Plüsch-Café",
+      "bg_color": "#FCE8E6",
+      "accent_color": "#D95D67",
+      "skin_color": "#F1C2A0",
+      "hair_color": "#8C5230",
+      "accessory": "hat"
+    },
+    "kindergarten": {
+      "id": "kindergarten",
+      "name": "Frau Sommer",
+      "place": "Kindergarten Sonnenblume",
+      "bg_color": "#EFE6FC",
+      "accent_color": "#845EC2",
+      "skin_color": "#F5D0B5",
+      "hair_color": "#D99B38",
+      "accessory": "flower"
+    }
+  },
+  "orders": [
+    {
+      "id": "ord_01",
+      "number": 1,
+      "chapter": "dominant_recessive",
+      "customer": "pluesch_museum",
+      "focus_traits": ["coat"],
+      "target_breedings_star": 2,
+      "title_entdecker": "1. Der einheitliche Wurf",
+      "title_forscher": "1. Uniformitäts-Wurf (1. Mendelsche Regel)",
+      "story_entdecker": "Willkommen im Plüsch-Museum! Wir möchten sehen, was passiert, wenn ein reinerbig blaues (FF) und ein reinerbig gelbes (ff) Plüschi Nachwuchs bekommen.",
+      "story_forscher": "Für unsere Ausstellung zur 1. Mendelschen Regel (Uniformitätsregel) kreuze bitte zwei reinerbige (homozygote) Elterntiere (FF × ff) und züchte mindestens 4 F1-Nachkommen.",
+      "goal_entdecker": "Züchte mindestens 4 Nachkommen aus Blau (FF) × Gelb (ff) und beobachte ihre Farbe.",
+      "goal_forscher": "Züchte mind. 4 F1-Nachkommen aus FF × ff und bestätige die Uniformität (100 % Blau, Ff).",
+      "hint_entdecker": "Setze das blaue Starttier (FF) als Elternteil 1 und das gelbe Starttier (ff) als Elternteil 2. Ein 4er-Wurf zeigt dir sofort das Muster!",
+      "hint_forscher": "Kreuzung FF × ff: Jedes F1-Kind erhält ein F und ein f (Genotyp Ff) und zeigt den dominanten Phänotyp Blau.",
+      "goal": {
+        "type": "count_generation_match",
+        "min_gen": 1,
+        "min_count": 4,
+        "required_phenotype": {"coat": "blue"},
+        "require_heterozygous_coat": true
+      },
+      "starters": [
+        {"name": "Saphir", "coat": ["F", "F"], "ears": ["O", "O"], "tail": ["S", "S"]},
+        {"name": "Sonne", "coat": ["f", "f"], "ears": ["O", "O"], "tail": ["S", "S"]}
+      ]
+    },
+    {
+      "id": "ord_02",
+      "number": 2,
+      "chapter": "dominant_recessive",
+      "customer": "kindergarten",
+      "focus_traits": ["coat"],
+      "target_breedings_star": 3,
+      "title_entdecker": "2. Das gelbe Wunder",
+      "title_forscher": "2. Gelbes Wunder (2. Mendelsche Regel)",
+      "story_entdecker": "Unsere Kita wünscht sich unbedingt ein sonnengelbes Plüsch-Monster – aber im Gehege gibt es nur zwei blaue mischerbige Eltern (Ff)! Klappt das trotzdem?",
+      "story_forscher": "Beweise die 2. Mendelsche Regel (Spaltungsregel): Züchte aus zwei heterozygot blauen Eltern (Ff × Ff) mindestens ein homozygot rezessives gelbes Junges (ff).",
+      "goal_entdecker": "Züchte mindestens 1 gelbes Junges (ff) aus den beiden blauen Eltern (Ff × Ff).",
+      "goal_forscher": "Züchte mind. 1 rezessives gelbes Junges (ff) aus Ff × Ff (theoretisch 25 % bzw. 3 : 1).",
+      "hint_entdecker": "Beide blauen Eltern tragen das schwache gelbe Merkmal (f) versteckt in sich! Mit einem 4er-Wurf ist die Chance auf ein gelbes Junges hoch.",
+      "hint_forscher": "Im Kreuzungsquadrat Ff × Ff liefert 1 von 4 Feldern (25 %) den Genotyp ff (Gelb). Nutze den 4er-Wurf!",
+      "goal": {
+        "type": "breed_phenotype",
+        "min_gen": 1,
+        "min_count": 1,
+        "required_phenotype": {"coat": "yellow"}
+      },
+      "starters": [
+        {"name": "Himmel", "coat": ["F", "f"], "ears": ["O", "O"], "tail": ["S", "S"]},
+        {"name": "Wolke", "coat": ["F", "f"], "ears": ["O", "O"], "tail": ["S", "S"]}
+      ]
+    },
+    {
+      "id": "ord_03",
+      "number": 3,
+      "chapter": "dominant_recessive",
+      "customer": "tier_fotografin",
+      "focus_traits": ["coat", "ears"],
+      "target_breedings_star": 4,
+      "title_entdecker": "3. Blau & rundohrig",
+      "title_forscher": "3. Blau & rundohrig (3. Mendelsche Regel)",
+      "story_entdecker": "Für mein nächstes Tier-Poster suche ich eine ganz neue Mischung: ein blaues Plüschi mit süßen runden Bären-Ohren!",
+      "story_forscher": "Demonstriere die 3. Mendelsche Regel (Unabhängigkeitsregel): Kombiniere Fellfarbe und Ohrenform neu und züchte ein blaues Wesen mit runden Ohren (F_ oo).",
+      "goal_entdecker": "Züchte ein blaues Plüschi mit runden Ohren (● Blau + ◯ Rund).",
+      "goal_forscher": "Züchte ein Individuum mit Phänotyp Blau & runde Ohren (Genotyp F_ oo).",
+      "hint_entdecker": "Kreuze erst das blaue spitzohrige Tier mit dem gelben rundohrigen Tier – oder nutze das gelbe rundohrige Tier direkt mit einem mischerbigen Kind!",
+      "hint_forscher": "In der F1 entstehen Ff Oo. Kreuzt du Ff Oo × ff oo (oder Ff Oo × Ff Oo), kombinieren sich die Allele unabhängig zu F_ oo!",
+      "goal": {
+        "type": "breed_phenotype",
+        "min_gen": 1,
+        "min_count": 1,
+        "required_phenotype": {"coat": "blue", "ears": "round"}
+      },
+      "starters": [
+        {"name": "Luchs", "coat": ["F", "f"], "ears": ["O", "o"], "tail": ["S", "S"]},
+        {"name": "Teddy", "coat": ["f", "f"], "ears": ["o", "o"], "tail": ["S", "S"]}
+      ]
+    },
+    {
+      "id": "ord_04",
+      "number": 4,
+      "chapter": "dominant_recessive",
+      "customer": "pluesch_cafe",
+      "focus_traits": ["coat", "ears", "tail"],
+      "target_breedings_star": 5,
+      "title_entdecker": "4. Das Wunsch-Plüschi",
+      "title_forscher": "4. Trihybrides Wunsch-Plüschi",
+      "story_entdecker": "Unser Plüsch-Café sucht ein neues Maskottchen mit drei Wunsch-Merkmalen: Gelbes Fell, spitze Ohren und ein glatter Schwanz!",
+      "story_forscher": "Züchte gezielt eine 3-Merkmals-Kombination: Gelbes Fell (ff), spitze Ohren (O_) und glatter Schwanz (ss).",
+      "goal_entdecker": "Züchte ein Plüschi mit: ★ Gelb + ▲ Spitze Ohren + — Glatter Schwanz.",
+      "goal_forscher": "Züchte den Ziel-Phänotyp: Gelb (ff), spitze Ohren (O_), glatter Schwanz (ss).",
+      "hint_entdecker": "Schau genau auf die Steckbriefe der 3 Starttiere! Wähle Eltern, die das schwache gelbe Fell (f) und den glatten Schwanz (s) weitergeben können, plus spitze Ohren (O).",
+      "hint_forscher": "Wähle Eltern mit f- und s-Allelen (z. B. ff Oo Ss × Ff Oo ss oder Nachkommen mit ff/ss) – je mehr rezessive Allele schon bei den Eltern vorliegen, desto höher die Trefferchance!",
+      "goal": {
+        "type": "breed_phenotype",
+        "min_gen": 1,
+        "min_count": 1,
+        "required_phenotype": {"coat": "yellow", "ears": "pointy", "tail": "smooth"}
+      },
+      "starters": [
+        {"name": "Honig", "coat": ["f", "f"], "ears": ["o", "o"], "tail": ["S", "s"]},
+        {"name": "Flitz", "coat": ["F", "f"], "ears": ["O", "o"], "tail": ["s", "s"]},
+        {"name": "Komet", "coat": ["F", "f"], "ears": ["O", "O"], "tail": ["S", "s"]}
+      ]
+    },
+    {
+      "id": "ord_05",
+      "number": 5,
+      "chapter": "dominant_recessive",
+      "customer": "forschungsstation",
+      "focus_traits": ["coat"],
+      "target_breedings_star": 2,
+      "title_entdecker": "5. Geheimnis-Tier #1",
+      "title_forscher": "5. Geheimnis-Tier #1 (Monohybride Testkreuzung)",
+      "story_entdecker": "Wir haben ein geheimnisvolles blaues Wesen gefunden ('Mysterio', F?). Ist es reinerbig (FF) oder versteckt es ein gelbes Merkmal (Ff)? Finde es durch eine schlaue Paarung heraus!",
+      "story_forscher": "Ermittle den unbekannten Genotyp von 'Mysterio' (F?) per Testkreuzung! Führe eine Paarung mit einem geeigneten Testpartner durch und gib deine Diagnose im Steckbrief von Mysterio ab.",
+      "goal_entdecker": "Kreuze 'Mysterio' (F?) mit dem passenden Testpartner und stelle im Steckbrief deine Diagnose.",
+      "goal_forscher": "Führe eine Testkreuzung mit 'Mysterio' (F? × ff) durch und diagnostiziere den Genotyp im Steckbrief.",
+      "hint_entdecker": "Paare 'Mysterio' (F?) unbedingt mit dem GELBEN Tier (ff)! Taucht mindestens ein gelbes Junges auf, muss Mysterio mischerbig (Ff) sein. Öffne danach Mysterios Steckbrief für die Diagnose.",
+      "hint_forscher": "Testkreuzung immer mit dem homozygot rezessiven Partner (ff): Bei Ff × ff entstehen ca. 50 % gelbe Nachkommen (ff) – sicherer Beweis für Heterozygotie! Danach Diagnose im Steckbrief.",
+      "goal": {
+        "type": "diagnose_mystery",
+        "mystery_name": "Mysterio",
+        "traits": ["coat"]
+      },
+      "starters": [
+        {"name": "Mysterio", "coat": ["F", "f"], "ears": ["O", "O"], "tail": ["S", "S"], "hidden_traits": ["coat"]},
+        {"name": "Testi-Gelb", "coat": ["f", "f"], "ears": ["O", "O"], "tail": ["S", "S"]},
+        {"name": "Blau-Kontrolle", "coat": ["F", "F"], "ears": ["O", "O"], "tail": ["S", "S"]}
+      ]
+    },
+    {
+      "id": "ord_06",
+      "number": 6,
+      "chapter": "dominant_recessive",
+      "customer": "forschungsstation",
+      "focus_traits": ["coat", "ears"],
+      "target_breedings_star": 3,
+      "title_entdecker": "6. Geheimnis-Tier #2",
+      "title_forscher": "6. Geheimnis-Tier #2 (Dihybride Testkreuzung)",
+      "story_entdecker": "Doppeltes Rätsel! Das blaue, spitzohrige Wesen 'Enigma' hat gleich zwei Fragezeichen: F? und O?. Finde beide versteckten Merkmale heraus!",
+      "story_forscher": "Dihybride Testkreuzung: Klär den Genotyp von 'Enigma' (F? O?) durch Kreuzung mit dem doppelt rezessiven Partner (ff oo) und gib im Steckbrief beide Diagnosen ab.",
+      "goal_entdecker": "Teste 'Enigma' (F? O?) mit dem passenden Partner und löse beide Fragezeichen im Steckbrief.",
+      "goal_forscher": "Führe eine Testkreuzung mit 'Enigma' (F? O? × ff oo) durch und diagnostiziere Fell- und Ohren-Genotyp im Steckbrief.",
+      "hint_entdecker": "Wähle als Partner das gelbe, rundohrige Tier (ff oo)! Nutze am besten einen 4er-Wurf, um sowohl Farbe als auch Ohren sicher zu testen, und klicke dann auf Enigma.",
+      "hint_forscher": "Enigma × ff oo: Zeigen Nachkommen gelbes Fell -> Ff; zeigen alle nur blaue Kinder bei großer Stichprobe -> FF. Gleiches gilt für runde Ohren (oo -> Oo). Danach im Steckbrief diagnostizieren.",
+      "goal": {
+        "type": "diagnose_mystery",
+        "mystery_name": "Enigma",
+        "traits": ["coat", "ears"]
+      },
+      "starters": [
+        {"name": "Enigma", "coat": ["F", "F"], "ears": ["O", "o"], "tail": ["S", "S"], "hidden_traits": ["coat", "ears"]},
+        {"name": "Testi-Duo", "coat": ["f", "f"], "ears": ["o", "o"], "tail": ["S", "S"]},
+        {"name": "Spitz-Blau", "coat": ["F", "F"], "ears": ["O", "O"], "tail": ["S", "S"]}
+      ]
+    },
+    {
+      "id": "ord_07",
+      "number": 7,
+      "chapter": "intermediate",
+      "customer": "pluesch_museum",
+      "focus_traits": ["coat"],
+      "target_breedings_star": 2,
+      "title_entdecker": "7. Farbe mischen!",
+      "title_forscher": "7. Intermediäre F1 (Blau × Gelb)",
+      "story_entdecker": "Willkommen im neuen Mischfarben-Labor! Hier ist weder Blau noch Gelb stärker. Was passiert, wenn du Blau (F¹F¹) und Gelb (F²F²) paarst?",
+      "story_forscher": "Erkunde den intermediären Erbgang: Kreuze F¹F¹ (Blau) × F²F² (Gelb) und züchte das erste grüne Plüschi (F¹F²).",
+      "goal_entdecker": "Züchte mindestens 1 grünes Plüschi (◆ Grün, F¹F²) aus Blau und Gelb.",
+      "goal_forscher": "Züchte mind. 1 intermediäres grünes Junges (F¹F²) aus F¹F¹ × F²F².",
+      "hint_entdecker": "Setze das blaue Starttier (F¹F¹) und das gelbe Starttier (F²F²) in die Eltern-Slots – alle Kinder werden grün!",
+      "hint_forscher": "F¹F¹ × F²F² liefert 100 % heterozygote F1-Nachkommen (F¹F²) mit dem Mischphänotyp Grün.",
+      "goal": {
+        "type": "breed_phenotype",
+        "min_gen": 1,
+        "min_count": 1,
+        "required_phenotype": {"coat": "green"}
+      },
+      "starters": [
+        {"name": "Azur", "coat": ["F", "F"], "ears": ["O", "O"], "tail": ["S", "S"]},
+        {"name": "Zitrone", "coat": ["f", "f"], "ears": ["O", "O"], "tail": ["S", "S"]}
+      ]
+    },
+    {
+      "id": "ord_08",
+      "number": 8,
+      "chapter": "intermediate",
+      "customer": "tier_fotografin",
+      "focus_traits": ["coat"],
+      "target_breedings_star": 3,
+      "title_entdecker": "8. Drei Farben aus einem Nest",
+      "title_forscher": "8. Intermediäre F2-Spaltung (1 : 2 : 1)",
+      "story_entdecker": "Unglaublich: Wenn ich zwei grüne Plüschis (F¹F²) paare, sollen plötzlich wieder Blau, Grün UND Gelb herauskommen! Kannst du mir alle drei Farben als Nachkommen zeigen?",
+      "story_forscher": "Weise die 1 : 2 : 1-Aufspaltung in der F2 nach: Züchte aus zwei grünen Eltern (F¹F² × F¹F²) alle drei Phänotypen (Blau, Grün und Gelb).",
+      "goal_entdecker": "Züchte aus den beiden grünen Eltern (F¹F² × F¹F²) mindestens je 1 blaues, 1 grünes und 1 gelbes Junges.",
+      "goal_forscher": "Weise bei F¹F² × F¹F² alle 3 Phänotypen (Blau F¹F¹, Grün F¹F², Gelb F²F²) unter den Nachkommen nach.",
+      "hint_entdecker": "Paare die beiden grünen Starttiere im 4er-Wurf! Laut Kreuzungsquadrat entstehen im Schnitt 1 Blau, 2 Grün und 1 Gelb.",
+      "hint_forscher": "F¹F² × F¹F² ergibt theoretisch 25 % Blau, 50 % Grün und 25 % Gelb (1 : 2 : 1). Ein bis zwei 4er-Würfe genügen meist!",
+      "goal": {
+        "type": "all_coat_phenotypes",
+        "min_gen": 1,
+        "required_coats": ["blue", "green", "yellow"]
+      },
+      "starters": [
+        {"name": "Moos", "coat": ["F", "f"], "ears": ["O", "O"], "tail": ["S", "S"]},
+        {"name": "Klee", "coat": ["F", "f"], "ears": ["O", "O"], "tail": ["S", "S"]}
+      ]
+    },
+    {
+      "id": "ord_09",
+      "number": 9,
+      "chapter": "intermediate",
+      "customer": "kindergarten",
+      "focus_traits": ["coat", "ears"],
+      "target_breedings_star": 3,
+      "title_entdecker": "9. Grüner Knopf",
+      "title_forscher": "9. Intermediär + Dominant-Rezessiv kombiniert",
+      "story_entdecker": "Die Kinder wünschen sich ein kleines grünes Bären-Plüschi mit kugelrunden Knopf-Ohren! Kombiniere die Mischfarbe mit runden Ohren.",
+      "story_forscher": "Kombiniere einen intermediären Erbgang (Fell: F¹F² = Grün) mit einem dominant-rezessiven Merkmal (Ohren: oo = Rund).",
+      "goal_entdecker": "Züchte ein grünes Plüschi mit runden Ohren (◆ Grün + ◯ Rund).",
+      "goal_forscher": "Züchte den Ziel-Phänotyp Grün & runde Ohren (Genotyp F¹F² oo).",
+      "hint_entdecker": "Kreuze das blaue rundohrige Tier (F¹F¹ oo) mit dem gelben rundohrigen Tier (F²F² oo) – oder nutze die mischerbigen Tiere mit o!",
+      "hint_forscher": "F¹F¹ oo × F²F² Oo ergibt 100 % Grün (F¹F²) und 50 % runde Ohren (oo) – schau ins Kreuzungsquadrat!",
+      "goal": {
+        "type": "breed_phenotype",
+        "min_gen": 1,
+        "min_count": 1,
+        "required_phenotype": {"coat": "green", "ears": "round"}
+      },
+      "starters": [
+        {"name": "Blaubär", "coat": ["F", "F"], "ears": ["o", "o"], "tail": ["S", "S"]},
+        {"name": "Goldspitz", "coat": ["f", "f"], "ears": ["O", "o"], "tail": ["S", "S"]}
+      ]
+    },
+    {
+      "id": "ord_10",
+      "number": 10,
+      "chapter": "codominant",
+      "customer": "pluesch_cafe",
+      "focus_traits": ["coat"],
+      "target_breedings_star": 2,
+      "title_entdecker": "10. Punkte-Plüschi!",
+      "title_forscher": "10. Kodominante F1 (Blau-Gelb gefleckt)",
+      "story_entdecker": "Willkommen in Kapitel 3! Hier mischen sich die Farben nicht zu Grün, sondern bleiben beide gleichzeitig sichtbar. Züchte unser erstes blau-gelb geflecktes Punkte-Plüschi!",
+      "story_forscher": "Untersuche den kodominanten Erbgang: Kreuze FᴮFᴮ (Blau) × FᴳFᴳ (Gelb) und züchte das erste blau-gelb gefleckte Wesen (FᴮFᴳ).",
+      "goal_entdecker": "Züchte mindestens 1 blau-gelb geflecktes Plüschi (◐ Gefleckt, FᴮFᴳ).",
+      "goal_forscher": "Züchte mind. 1 kodominantes, blau-gelb geflecktes Junges (FᴮFᴳ).",
+      "hint_entdecker": "Paare das blaue Starttier (FᴮFᴮ) mit dem gelben Starttier (FᴳFᴳ) – sofort erscheinen beide Farben als Flecken!",
+      "hint_forscher": "Bei FᴮFᴮ × FᴳFᴳ erhalten alle Nachkommen beide Allele (FᴮFᴳ) und prägen sie kodominant nebeneinander aus.",
+      "goal": {
+        "type": "breed_phenotype",
+        "min_gen": 1,
+        "min_count": 1,
+        "required_phenotype": {"coat": "spotted"}
+      },
+      "starters": [
+        {"name": "Indigo", "coat": ["F", "F"], "ears": ["O", "O"], "tail": ["S", "S"]},
+        {"name": "Bernstein", "coat": ["f", "f"], "ears": ["O", "O"], "tail": ["S", "S"]}
+      ]
+    },
+    {
+      "id": "ord_11",
+      "number": 11,
+      "chapter": "codominant",
+      "customer": "forschungsstation",
+      "focus_traits": ["coat"],
+      "target_breedings_star": 3,
+      "title_entdecker": "11. Kein Versteckspiel",
+      "title_forscher": "11. Kodominante F2-Spaltung (1 : 2 : 1)",
+      "story_entdecker": "Wenn du zwei gefleckte Plüschis (FᴮFᴳ) paarst, kannst du jede Erbanlage direkt am Fell erkennen! Zeige alle 3 Fellmuster in der nächsten Generation.",
+      "story_forscher": "Weise in der F2 (FᴮFᴳ × FᴮFᴳ) nach, dass sich alle drei Genotypen direkt am Phänotyp ablesen lassen: Blau (FᴮFᴮ), Gefleckt (FᴮFᴳ) und Gelb (FᴳFᴳ).",
+      "goal_entdecker": "Züchte aus zwei gefleckten Eltern mindestens je 1 blaues, 1 geflecktes und 1 gelbes Junges.",
+      "goal_forscher": "Weise bei FᴮFᴳ × FᴮFᴳ alle 3 Phänotypen (Blau, Gefleckt, Gelb; 1 : 2 : 1) unter den Nachkommen nach.",
+      "hint_entdecker": "Setze beide gefleckten Starttiere als Eltern ein und wähle den 4er-Wurf, bis alle drei Muster geschlüpft sind.",
+      "hint_forscher": "Wie im intermediären Erbgang ergibt FᴮFᴳ × FᴮFᴳ das 1 : 2 : 1-Verhältnis (25 % Blau, 50 % Gefleckt, 25 % Gelb).",
+      "goal": {
+        "type": "all_coat_phenotypes",
+        "min_gen": 1,
+        "required_coats": ["blue", "spotted", "yellow"]
+      },
+      "starters": [
+        {"name": "Fleckchen", "coat": ["F", "f"], "ears": ["O", "O"], "tail": ["S", "S"]},
+        {"name": "Schecki", "coat": ["F", "f"], "ears": ["O", "O"], "tail": ["S", "S"]}
+      ]
+    },
+    {
+      "id": "ord_12",
+      "number": 12,
+      "chapter": "codominant",
+      "customer": "tier_fotografin",
+      "focus_traits": ["coat", "ears", "tail"],
+      "target_breedings_star": 4,
+      "title_entdecker": "12. Der große Show-Star",
+      "title_forscher": "12. Show-Star (Kodominanz + 2 Merkmale)",
+      "story_entdecker": "Das große Finale! Für das Titelbild unseres Magazins brauchen wir den absoluten Show-Star: blau-gelb gefleckt, runde Bären-Ohren und ein buschiger Plüsch-Schwanz!",
+      "story_forscher": "Meisterprüfung: Kombiniere kodominantes Fell (FᴮFᴳ = gefleckt), rezessive runde Ohren (oo) und dominanten buschigen Schwanz (S_).",
+      "goal_entdecker": "Züchte den Show-Star: ◐ Gefleckt + ◯ Runde Ohren + ✿ Buschiger Schwanz.",
+      "goal_forscher": "Züchte den Ziel-Phänotyp: Gefleckt (FᴮFᴳ), runde Ohren (oo), buschiger Schwanz (S_).",
+      "hint_entdecker": "Wähle ein blaues und ein gelbes Elternteil (oder gefleckte Eltern) mit runden Ohren (o) und buschigem Schwanz (S) – schau vorher in die Steckbriefe!",
+      "hint_forscher": "Blau + rund + buschig (FᴮFᴮ oo Ss) × Gelb + rund/spitz + glatt (FᴳFᴳ Oo ss) liefert garantiert 100 % Gefleckt (FᴮFᴳ), 50 % oo und 50 % S_!",
+      "goal": {
+        "type": "breed_phenotype",
+        "min_gen": 1,
+        "min_count": 1,
+        "required_phenotype": {"coat": "spotted", "ears": "round", "tail": "bushy"}
+      },
+      "starters": [
+        {"name": "Diva-Blau", "coat": ["F", "F"], "ears": ["o", "o"], "tail": ["S", "s"]},
+        {"name": "Star-Gelb", "coat": ["f", "f"], "ears": ["O", "o"], "tail": ["s", "s"]},
+        {"name": "Punkt-Prinz", "coat": ["F", "f"], "ears": ["O", "o"], "tail": ["S", "s"]}
+      ]
+    }
+  ]
+}

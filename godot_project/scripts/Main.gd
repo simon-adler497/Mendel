@@ -1,0 +1,1926 @@
+extends Node
+## Hauptsteuerung für 'Mendels Kreaturen' (Klasse 8-10, Realschule).
+## Verbindet 3D-DioramaStage, GeneticsEngine, CampaignManager und alle didaktischen Module.
+
+var campaign: CampaignManager
+var stage: DioramaStage
+
+# Aktueller Bestand (Kreaturen der aktiven Aufgabe bzw. des Freien Labors)
+var creatures: Array = []
+var next_creature_id: int = 1
+var selected_creature_id: int = -1
+var parent_a_id: int = -1
+var parent_b_id: int = -1
+
+var litter_size: int = 1 # 1 | 4 | 20
+var stats_trait: String = "coat" # "coat" | "ears" | "tail"
+var predicted_pairs: Dictionary = {} # "minId_maxId_trait" -> true (einmal pro Elternpaar fragen)
+var pending_prediction_result: Dictionary = {}
+
+# UI-Referenzen
+var _ui_root: Control
+var _chapter_buttons: Dictionary = {}
+var _btn_mode_campaign: Button
+var _btn_mode_freelab: Button
+var _btn_lang_entdecker: Button
+var _btn_lang_forscher: Button
+var _btn_mute: Button
+var _btn_settings: Button
+var _stars_hdr_lbl: Label
+
+# Linke Spalte (Auftrag / Freies Labor)
+var _order_selector_box: HBoxContainer
+var _campaign_card: VBoxContainer
+var _freelab_card: VBoxContainer
+var _customer_avatar: CustomerAvatar
+var _customer_name_lbl: Label
+var _order_title_lbl: Label
+var _order_story_lbl: Label
+var _order_goal_lbl: Label
+var _order_progress_lbl: Label
+var _order_hint_lbl: Label
+var _allele_legend_lbl: Label
+
+# Freies Labor Custom-Starter
+var _fl_coat_opt: OptionButton
+var _fl_ears_opt: OptionButton
+var _fl_tail_opt: OptionButton
+var _fl_mystery_chk: CheckBox
+
+# Rechte Spalte (Steckbrief + Diagnose + Live-Statistik + Archiv)
+var _profile_title_lbl: Label
+var _profile_swatch_host: Control
+var _profile_details_lbl: RichTextLabel
+var _profile_btn_e1: Button
+var _profile_btn_e2: Button
+var _profile_btn_pedigree: Button
+var _mystery_diag_panel: PanelContainer
+var _mystery_diag_box: VBoxContainer
+var _graph_renderer: GraphRenderer
+var _stats_trait_btns: Dictionary = {}
+var _archive_list: VBoxContainer
+var _archive_count_lbl: Label
+
+# Zucht-Deck unten
+var _slot_a_lbl: Label
+var _slot_b_lbl: Label
+var _slot_a_swatch: Control
+var _slot_b_swatch: Control
+var _litter_btns: Dictionary = {}
+var _btn_punnett: Button
+var _btn_breed: Button
+
+# Toast & Overlays
+var _toast_panel: PanelContainer
+var _toast_lbl: Label
+var _toast_timer: float = 0.0
+var _settings_overlay: Control
+var _chk_predictions: CheckBox
+var _chk_teacher_unlock: CheckBox
+var _complete_overlay: Control
+var _complete_title_lbl: Label
+var _complete_stars_lbl: Label
+var _complete_body_lbl: Label
+var _complete_next_btn: Button
+
+var _punnett_modal: PunnettModal
+var _prediction_modal: PredictionModal
+var _pedigree_modal: PedigreeModal
+var _reflection_modal: ReflectionModal
+
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	campaign = CampaignManager.new()
+	campaign.load_all()
+
+	stage = DioramaStage.new()
+	stage.name = "DioramaStage"
+	stage.creature_selected.connect(_on_creature_selected)
+	stage.eggs_hatched.connect(_on_eggs_hatched)
+	add_child(stage)
+
+	_build_ui()
+	_load_active_order("ord_01")
+	_refresh_all_ui()
+	if OS.get_cmdline_user_args().has("--smoke-test"):
+		call_deferred("_run_smoke_test")
+
+
+func _process(delta: float) -> void:
+	if _toast_timer > 0.0:
+		_toast_timer -= delta
+		if _toast_timer <= 0.0 and _toast_panel:
+			_toast_panel.visible = false
+
+
+# ==============================================================================
+# UI-AUFBAU
+# ==============================================================================
+
+func _build_ui() -> void:
+	var canvas := CanvasLayer.new()
+	canvas.name = "UILayer"
+	add_child(canvas)
+
+	_ui_root = Control.new()
+	_ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.theme = UITheme.build_theme()
+	canvas.add_child(_ui_root)
+
+	var main_vbox := VBoxContainer.new()
+	main_vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	main_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main_vbox.add_theme_constant_override("separation", 6)
+	_ui_root.add_child(main_vbox)
+
+	# 1. KOPFZEILE
+	main_vbox.add_child(_build_header_bar())
+
+	# 2. MITTELBEREICH (Links Auftrag | Mitte frei für 3D-Kamera | Rechts Steckbrief & Statistik)
+	var mid_hbox := HBoxContainer.new()
+	mid_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid_hbox.add_theme_constant_override("separation", 8)
+	main_vbox.add_child(mid_hbox)
+
+	var left_pad := MarginContainer.new()
+	left_pad.add_theme_constant_override("margin_left", 8)
+	left_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left_pad.add_child(_build_left_panel())
+	mid_hbox.add_child(left_pad)
+
+	# Transparenter Mittelbereich (leitet Klicks & Drag an 3D-OrbitCamera durch!)
+	var center_col := VBoxContainer.new()
+	center_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid_hbox.add_child(center_col)
+
+	# Oben in der Mitte: Kompakte Allel-Legende
+	var leg_panel := PanelContainer.new()
+	leg_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	leg_panel.add_theme_stylebox_override("panel", UITheme.make_box(Color(1, 1, 1, 0.84), UITheme.BORDER_SOFT, 10, 1, 10, 5))
+	_allele_legend_lbl = Label.new()
+	_allele_legend_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_allele_legend_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_allele_legend_lbl.add_theme_font_size_override("font_size", 12)
+	_allele_legend_lbl.add_theme_color_override("font_color", UITheme.TEXT_DARK)
+	leg_panel.add_child(_allele_legend_lbl)
+	center_col.add_child(leg_panel)
+
+	var free_3d_space := Control.new()
+	free_3d_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	free_3d_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center_col.add_child(free_3d_space)
+
+	# Toast-Feedback direkt über dem Zucht-Deck
+	_toast_panel = PanelContainer.new()
+	_toast_panel.visible = false
+	_toast_panel.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.14, 0.24, 0.34, 0.94), UITheme.ACCENT_GOLD, 12, 2, 14, 8))
+	_toast_lbl = Label.new()
+	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_toast_lbl.add_theme_color_override("font_color", Color(1, 1, 1, 1))
+	_toast_lbl.add_theme_font_size_override("font_size", 13)
+	_toast_panel.add_child(_toast_lbl)
+	center_col.add_child(_toast_panel)
+
+	var right_pad := MarginContainer.new()
+	right_pad.add_theme_constant_override("margin_right", 8)
+	right_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right_pad.add_child(_build_right_panel())
+	mid_hbox.add_child(right_pad)
+
+	# 3. ZUCHT-DECK UNTEN
+	var bot_pad := MarginContainer.new()
+	bot_pad.add_theme_constant_override("margin_left", 8)
+	bot_pad.add_theme_constant_override("margin_right", 8)
+	bot_pad.add_theme_constant_override("margin_bottom", 8)
+	bot_pad.add_child(_build_breeding_deck())
+	main_vbox.add_child(bot_pad)
+
+	# 4. MODALS & OVERLAYS
+	_punnett_modal = PunnettModal.new()
+	_punnett_modal.punnett_completed.connect(_on_punnett_completed)
+	_punnett_modal.closed.connect(_sync_camera_block)
+	_ui_root.add_child(_punnett_modal)
+
+	_prediction_modal = PredictionModal.new()
+	_prediction_modal.prediction_submitted.connect(_on_prediction_submitted)
+	_prediction_modal.cancelled.connect(_sync_camera_block)
+	_ui_root.add_child(_prediction_modal)
+
+	_pedigree_modal = PedigreeModal.new()
+	_pedigree_modal.ancestor_selected.connect(func(cid: int) -> void:
+		_sync_camera_block()
+		_select_creature_and_ensure_visible(cid)
+	)
+	_pedigree_modal.closed.connect(_sync_camera_block)
+	_ui_root.add_child(_pedigree_modal)
+
+	_reflection_modal = ReflectionModal.new()
+	_reflection_modal.notes_changed.connect(func(ch_id: String, notes: Array) -> void:
+		campaign.reflection_notes[ch_id] = notes
+		campaign.save_state()
+	)
+	_reflection_modal.closed.connect(_sync_camera_block)
+	_ui_root.add_child(_reflection_modal)
+
+	_build_settings_overlay()
+	_build_complete_overlay()
+
+
+func _build_header_bar() -> Control:
+	var bar := PanelContainer.new()
+	bar.add_theme_stylebox_override("panel", UITheme.make_box(UITheme.BG_HEADER, Color(0.10, 0.18, 0.27), 0, 0, 10, 6))
+
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	bar.add_child(h)
+
+	var logo := Label.new()
+	logo.text = "🧬 Mendels Kreaturen"
+	logo.add_theme_font_size_override("font_size", 17)
+	logo.add_theme_color_override("font_color", Color(1, 1, 1, 1))
+	h.add_child(logo)
+
+	_stars_hdr_lbl = Label.new()
+	_stars_hdr_lbl.text = "★ 0/36"
+	_stars_hdr_lbl.add_theme_font_size_override("font_size", 13)
+	_stars_hdr_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.34))
+	h.add_child(_stars_hdr_lbl)
+
+	var sep1 := VSeparator.new()
+	h.add_child(sep1)
+
+	# Kapitel-Auswahl
+	for ch in campaign.chapters:
+		var ch_id := str(ch["id"])
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 34)
+		b.add_theme_font_size_override("font_size", 12)
+		b.pressed.connect(func() -> void: _on_chapter_clicked(ch_id))
+		_chapter_buttons[ch_id] = b
+		h.add_child(b)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(spacer)
+
+	# Modus: Aufträge / Freies Labor
+	_btn_mode_campaign = Button.new()
+	_btn_mode_campaign.text = "Aufträge"
+	_btn_mode_campaign.custom_minimum_size = Vector2(78, 34)
+	_btn_mode_campaign.add_theme_font_size_override("font_size", 12)
+	_btn_mode_campaign.pressed.connect(func() -> void: _set_game_mode("campaign"))
+	h.add_child(_btn_mode_campaign)
+
+	_btn_mode_freelab = Button.new()
+	_btn_mode_freelab.text = "Freies Labor"
+	_btn_mode_freelab.custom_minimum_size = Vector2(92, 34)
+	_btn_mode_freelab.add_theme_font_size_override("font_size", 12)
+	_btn_mode_freelab.pressed.connect(func() -> void: _set_game_mode("free_lab"))
+	h.add_child(_btn_mode_freelab)
+
+	var sep2 := VSeparator.new()
+	h.add_child(sep2)
+
+	# Differenzierungsschalter: EXAKT Entdecker / Forscher (ohne G/M!)
+	_btn_lang_entdecker = Button.new()
+	_btn_lang_entdecker.text = "Entdecker"
+	_btn_lang_entdecker.custom_minimum_size = Vector2(82, 34)
+	_btn_lang_entdecker.add_theme_font_size_override("font_size", 12)
+	_btn_lang_entdecker.pressed.connect(func() -> void: _set_language_mode("entdecker"))
+	h.add_child(_btn_lang_entdecker)
+
+	_btn_lang_forscher = Button.new()
+	_btn_lang_forscher.text = "Forscher"
+	_btn_lang_forscher.custom_minimum_size = Vector2(76, 34)
+	_btn_lang_forscher.add_theme_font_size_override("font_size", 12)
+	_btn_lang_forscher.pressed.connect(func() -> void: _set_language_mode("forscher"))
+	h.add_child(_btn_lang_forscher)
+
+	# Auswertung
+	var btn_eval := Button.new()
+	btn_eval.text = "📋 Auswertung"
+	btn_eval.custom_minimum_size = Vector2(108, 34)
+	btn_eval.add_theme_font_size_override("font_size", 12)
+	UITheme.style_header_pill(btn_eval, false)
+	btn_eval.pressed.connect(_open_reflection_card)
+	h.add_child(btn_eval)
+
+	# Mute-Button (1 Klick)
+	_btn_mute = Button.new()
+	_btn_mute.text = "🔊"
+	_btn_mute.tooltip_text = "Ton ein-/ausschalten"
+	_btn_mute.custom_minimum_size = Vector2(38, 34)
+	UITheme.style_header_pill(_btn_mute, false)
+	_btn_mute.pressed.connect(func() -> void:
+		AudioMgr.toggle_mute()
+		campaign.save_state()
+		_refresh_header()
+	)
+	h.add_child(_btn_mute)
+
+	# Einstellungen (Lehrkraft-Schalter, Vorhersagen, Reset)
+	_btn_settings = Button.new()
+	_btn_settings.text = "⚙"
+	_btn_settings.tooltip_text = "Einstellungen & Lehrkraft-Optionen"
+	_btn_settings.custom_minimum_size = Vector2(38, 34)
+	UITheme.style_header_pill(_btn_settings, false)
+	_btn_settings.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		_chk_predictions.button_pressed = campaign.predictions_enabled
+		_chk_teacher_unlock.button_pressed = campaign.teacher_unlock_all
+		_settings_overlay.visible = true
+		_sync_camera_block()
+	)
+	h.add_child(_btn_settings)
+
+	return bar
+
+
+func _build_left_panel() -> Control:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(276, 0)
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+
+	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 8)
+	scroll.add_child(vbox)
+
+	# KAMPAGNEN-KARTE
+	_campaign_card = VBoxContainer.new()
+	_campaign_card.add_theme_constant_override("separation", 8)
+	vbox.add_child(_campaign_card)
+
+	var ord_hdr := Label.new()
+	ord_hdr.text = "Aufträge im Kapitel"
+	ord_hdr.add_theme_font_size_override("font_size", 13)
+	ord_hdr.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
+	_campaign_card.add_child(ord_hdr)
+
+	_order_selector_box = HBoxContainer.new()
+	_order_selector_box.add_theme_constant_override("separation", 4)
+	_campaign_card.add_child(_order_selector_box)
+
+	# Kunden-Zeile mit 2D-Avatar
+	var cust_row := HBoxContainer.new()
+	cust_row.add_theme_constant_override("separation", 10)
+	_campaign_card.add_child(cust_row)
+
+	_customer_avatar = CustomerAvatar.new()
+	_customer_avatar.custom_minimum_size = Vector2(54, 54)
+	cust_row.add_child(_customer_avatar)
+
+	var cust_col := VBoxContainer.new()
+	cust_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cust_row.add_child(cust_col)
+
+	_customer_name_lbl = Label.new()
+	_customer_name_lbl.add_theme_font_size_override("font_size", 12)
+	_customer_name_lbl.add_theme_color_override("font_color", UITheme.ACCENT_BLUE)
+	_customer_name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cust_col.add_child(_customer_name_lbl)
+
+	_order_title_lbl = Label.new()
+	_order_title_lbl.add_theme_font_size_override("font_size", 15)
+	_order_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cust_col.add_child(_order_title_lbl)
+
+	_order_story_lbl = Label.new()
+	_order_story_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_order_story_lbl.add_theme_font_size_override("font_size", 13)
+	_campaign_card.add_child(_order_story_lbl)
+
+	var goal_box := PanelContainer.new()
+	goal_box.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.91, 0.96, 1.0), UITheme.ACCENT_BLUE, 10, 1, 10, 8))
+	_campaign_card.add_child(goal_box)
+
+	var gv := VBoxContainer.new()
+	gv.add_theme_constant_override("separation", 4)
+	goal_box.add_child(gv)
+
+	_order_goal_lbl = Label.new()
+	_order_goal_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_order_goal_lbl.add_theme_font_size_override("font_size", 13)
+	gv.add_child(_order_goal_lbl)
+
+	_order_progress_lbl = Label.new()
+	_order_progress_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_order_progress_lbl.add_theme_font_size_override("font_size", 12)
+	_order_progress_lbl.add_theme_color_override("font_color", UITheme.ACCENT_GREEN)
+	gv.add_child(_order_progress_lbl)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 6)
+	_campaign_card.add_child(btn_row)
+
+	var hint_btn := Button.new()
+	hint_btn.text = "💡 Tipp"
+	hint_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint_btn.custom_minimum_size = Vector2(0, 36)
+	hint_btn.pressed.connect(_on_show_hint)
+	btn_row.add_child(hint_btn)
+
+	var restart_btn := Button.new()
+	restart_btn.text = "↺ Neu starten"
+	restart_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	restart_btn.custom_minimum_size = Vector2(0, 36)
+	restart_btn.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		_load_active_order(campaign.active_order_id)
+		_refresh_all_ui()
+		_show_toast("Auftrag frisch gestartet!")
+	)
+	btn_row.add_child(restart_btn)
+
+	_order_hint_lbl = Label.new()
+	_order_hint_lbl.visible = false
+	_order_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_order_hint_lbl.add_theme_font_size_override("font_size", 12)
+	_order_hint_lbl.add_theme_color_override("font_color", UITheme.ACCENT_ORANGE)
+	_campaign_card.add_child(_order_hint_lbl)
+
+	# FREIES LABOR KARTE
+	_freelab_card = VBoxContainer.new()
+	_freelab_card.visible = false
+	_freelab_card.add_theme_constant_override("separation", 8)
+	vbox.add_child(_freelab_card)
+
+	var fl_title := Label.new()
+	fl_title.text = "🧪 Freies Zucht-Labor"
+	fl_title.add_theme_font_size_override("font_size", 16)
+	fl_title.add_theme_color_override("font_color", UITheme.ACCENT_BLUE)
+	_freelab_card.add_child(fl_title)
+
+	var fl_desc := Label.new()
+	fl_desc.text = "Züchte frei im gewählten Kapitel, vergleiche mit +20 Schnellzucht oder erstelle eigene Starttiere!"
+	fl_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fl_desc.add_theme_font_size_override("font_size", 12)
+	fl_desc.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
+	_freelab_card.add_child(fl_desc)
+
+	var fl_box := PanelContainer.new()
+	fl_box.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.95, 0.97, 0.99), UITheme.BORDER_SOFT, 10, 1, 10, 8))
+	_freelab_card.add_child(fl_box)
+
+	var flv := VBoxContainer.new()
+	flv.add_theme_constant_override("separation", 6)
+	fl_box.add_child(flv)
+
+	var fl_sub := Label.new()
+	fl_sub.text = "Eigenes Starttier hinzufügen:"
+	fl_sub.add_theme_font_size_override("font_size", 13)
+	flv.add_child(fl_sub)
+
+	_fl_coat_opt = OptionButton.new()
+	_fl_coat_opt.add_item("Fell: Reinerbig Blau (FF / F¹F¹ / FᴮFᴮ)", 0)
+	_fl_coat_opt.add_item("Fell: Mischerbig (Ff / F¹F² / FᴮFᴳ)", 1)
+	_fl_coat_opt.add_item("Fell: Reinerbig Gelb (ff / F²F² / FᴳFᴳ)", 2)
+	flv.add_child(_fl_coat_opt)
+
+	_fl_ears_opt = OptionButton.new()
+	_fl_ears_opt.add_item("Ohren: Spitz reinerbig (OO)", 0)
+	_fl_ears_opt.add_item("Ohren: Spitz mischerbig (Oo)", 1)
+	_fl_ears_opt.add_item("Ohren: Rund (oo)", 2)
+	flv.add_child(_fl_ears_opt)
+
+	_fl_tail_opt = OptionButton.new()
+	_fl_tail_opt.add_item("Schwanz: Buschig reinerbig (SS)", 0)
+	_fl_tail_opt.add_item("Schwanz: Buschig mischerbig (Ss)", 1)
+	_fl_tail_opt.add_item("Schwanz: Glatt (ss)", 2)
+	flv.add_child(_fl_tail_opt)
+
+	_fl_mystery_chk = CheckBox.new()
+	_fl_mystery_chk.text = "Als Geheimnis-Tier (?) verstecken"
+	_fl_mystery_chk.add_theme_font_size_override("font_size", 12)
+	flv.add_child(_fl_mystery_chk)
+
+	var fl_add_btn := Button.new()
+	fl_add_btn.text = "+ Starttier ins Gehege setzen"
+	fl_add_btn.custom_minimum_size = Vector2(0, 38)
+	UITheme.style_primary_button(fl_add_btn, UITheme.ACCENT_BLUE)
+	fl_add_btn.pressed.connect(_on_freelab_add_custom)
+	flv.add_child(fl_add_btn)
+
+	var fl_reset_btn := Button.new()
+	fl_reset_btn.text = "↺ Labor-Gehege zurücksetzen"
+	fl_reset_btn.custom_minimum_size = Vector2(0, 36)
+	fl_reset_btn.pressed.connect(_on_freelab_reset)
+	_freelab_card.add_child(fl_reset_btn)
+
+	return panel
+
+
+func _build_right_panel() -> Control:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(280, 0)
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+
+	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 8)
+	scroll.add_child(vbox)
+
+	# 1. STECKBRIEF
+	var phdr := HBoxContainer.new()
+	phdr.add_theme_constant_override("separation", 8)
+	vbox.add_child(phdr)
+
+	_profile_swatch_host = Control.new()
+	_profile_swatch_host.custom_minimum_size = Vector2(22, 22)
+	phdr.add_child(_profile_swatch_host)
+
+	_profile_title_lbl = Label.new()
+	_profile_title_lbl.text = "Steckbrief (Tier antippen)"
+	_profile_title_lbl.add_theme_font_size_override("font_size", 15)
+	_profile_title_lbl.add_theme_color_override("font_color", UITheme.ACCENT_BLUE)
+	_profile_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	phdr.add_child(_profile_title_lbl)
+
+	_profile_details_lbl = RichTextLabel.new()
+	_profile_details_lbl.bbcode_enabled = true
+	_profile_details_lbl.fit_content = true
+	_profile_details_lbl.add_theme_font_size_override("normal_font_size", 13)
+	_profile_details_lbl.text = "Klicke auf ein Plüsch-Monster auf der Wiese, um seine Merkmale & Erbanlagen zu sehen."
+	vbox.add_child(_profile_details_lbl)
+
+	var pbtns := HBoxContainer.new()
+	pbtns.add_theme_constant_override("separation", 6)
+	vbox.add_child(pbtns)
+
+	_profile_btn_e1 = Button.new()
+	_profile_btn_e1.text = "Als E1"
+	_profile_btn_e1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_profile_btn_e1.custom_minimum_size = Vector2(0, 36)
+	_profile_btn_e1.pressed.connect(func() -> void: _assign_selected_as_parent(1))
+	pbtns.add_child(_profile_btn_e1)
+
+	_profile_btn_e2 = Button.new()
+	_profile_btn_e2.text = "Als E2"
+	_profile_btn_e2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_profile_btn_e2.custom_minimum_size = Vector2(0, 36)
+	_profile_btn_e2.pressed.connect(func() -> void: _assign_selected_as_parent(2))
+	pbtns.add_child(_profile_btn_e2)
+
+	_profile_btn_pedigree = Button.new()
+	_profile_btn_pedigree.text = "🌳 Stammbaum"
+	_profile_btn_pedigree.custom_minimum_size = Vector2(0, 36)
+	_profile_btn_pedigree.pressed.connect(_open_pedigree_for_selected)
+	vbox.add_child(_profile_btn_pedigree)
+
+	# Geheimnis-Tier Diagnose-Bereich
+	_mystery_diag_panel = PanelContainer.new()
+	_mystery_diag_panel.visible = false
+	_mystery_diag_panel.add_theme_stylebox_override("panel", UITheme.make_box(Color(1.0, 0.96, 0.84), UITheme.ACCENT_GOLD, 10, 2, 10, 8))
+	_mystery_diag_box = VBoxContainer.new()
+	_mystery_diag_box.add_theme_constant_override("separation", 6)
+	_mystery_diag_panel.add_child(_mystery_diag_box)
+	vbox.add_child(_mystery_diag_panel)
+
+	vbox.add_child(HSeparator.new())
+
+	# 2. LIVE-STATISTIK
+	var shdr := HBoxContainer.new()
+	shdr.add_theme_constant_override("separation", 4)
+	vbox.add_child(shdr)
+	var slbl := Label.new()
+	slbl.text = "Live-Statistik:"
+	slbl.add_theme_font_size_override("font_size", 13)
+	slbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shdr.add_child(slbl)
+
+	for pair in [["coat", "Fell"], ["ears", "Ohren"], ["tail", "Schwanz"]]:
+		var tk := str(pair[0])
+		var sb := Button.new()
+		sb.text = str(pair[1])
+		sb.custom_minimum_size = Vector2(46, 28)
+		sb.add_theme_font_size_override("font_size", 11)
+		sb.pressed.connect(func() -> void:
+			AudioMgr.play_sfx("ui_click")
+			stats_trait = tk
+			_refresh_graph()
+		)
+		_stats_trait_btns[tk] = sb
+		shdr.add_child(sb)
+
+	_graph_renderer = GraphRenderer.new()
+	_graph_renderer.custom_minimum_size = Vector2(246, 154)
+	vbox.add_child(_graph_renderer)
+
+	vbox.add_child(HSeparator.new())
+
+	# 3. GEHEGE- & ARCHIV-LISTE
+	_archive_count_lbl = Label.new()
+	_archive_count_lbl.text = "Gehege & Archiv (0)"
+	_archive_count_lbl.add_theme_font_size_override("font_size", 13)
+	_archive_count_lbl.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
+	vbox.add_child(_archive_count_lbl)
+
+	_archive_list = VBoxContainer.new()
+	_archive_list.add_theme_constant_override("separation", 4)
+	vbox.add_child(_archive_list)
+
+	return panel
+
+
+func _build_breeding_deck() -> Control:
+	var deck := PanelContainer.new()
+	deck.add_theme_stylebox_override("panel", UITheme.make_box(UITheme.BG_CARD, UITheme.BORDER_SOFT, 14, 1, 14, 10))
+
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	deck.add_child(h)
+
+	# Elternteil 1 Slot
+	var s1 := _make_parent_slot_ui(1)
+	h.add_child(s1)
+
+	var x_lbl := Label.new()
+	x_lbl.text = "×"
+	x_lbl.add_theme_font_size_override("font_size", 24)
+	x_lbl.add_theme_color_override("font_color", UITheme.ACCENT_BLUE)
+	h.add_child(x_lbl)
+
+	# Elternteil 2 Slot
+	var s2 := _make_parent_slot_ui(2)
+	h.add_child(s2)
+
+	h.add_child(VSeparator.new())
+
+	# Wurfgröße: 1 Ei / 4er / +20
+	var lbox := HBoxContainer.new()
+	lbox.add_theme_constant_override("separation", 4)
+	h.add_child(lbox)
+	for entry in [[1, "1 Ei"], [4, "4er-Wurf"], [20, "+20 Schnell"]]:
+		var sz_val: int = int(entry[0])
+		var lb := Button.new()
+		lb.text = str(entry[1])
+		lb.custom_minimum_size = Vector2(78, 44)
+		lb.add_theme_font_size_override("font_size", 12)
+		lb.pressed.connect(func() -> void:
+			AudioMgr.play_sfx("ui_click")
+			litter_size = sz_val
+			_refresh_breeding_deck()
+		)
+		_litter_btns[sz_val] = lb
+		lbox.add_child(lb)
+
+	h.add_child(VSeparator.new())
+
+	# Kreuzungsquadrat-Button
+	_btn_punnett = Button.new()
+	_btn_punnett.text = "⊞ Kreuzungsquadrat"
+	_btn_punnett.custom_minimum_size = Vector2(165, 44)
+	UITheme.style_primary_button(_btn_punnett, UITheme.ACCENT_BLUE)
+	_btn_punnett.pressed.connect(_on_open_punnett)
+	h.add_child(_btn_punnett)
+
+	# Züchten!-Button
+	_btn_breed = Button.new()
+	_btn_breed.text = "🥚 Züchten!"
+	_btn_breed.custom_minimum_size = Vector2(142, 44)
+	UITheme.style_primary_button(_btn_breed, UITheme.ACCENT_GREEN)
+	_btn_breed.pressed.connect(_on_breed_pressed)
+	h.add_child(_btn_breed)
+
+	return deck
+
+
+func _make_parent_slot_ui(slot_num: int) -> PanelContainer:
+	var border := UITheme.ACCENT_BLUE if slot_num == 1 else UITheme.ACCENT_ORANGE
+	var box := PanelContainer.new()
+	box.custom_minimum_size = Vector2(198, 50)
+	box.add_theme_stylebox_override("panel", UITheme.make_box(Color(1, 1, 1), border, 10, 2, 8, 5))
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+
+	var sw := Control.new()
+	sw.custom_minimum_size = Vector2(20, 20)
+	row.add_child(sw)
+
+	var lbl := Label.new()
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.text = "Elternteil %d\n(wählen)" % slot_num
+	row.add_child(lbl)
+
+	var clr := Button.new()
+	clr.text = "✕"
+	clr.custom_minimum_size = Vector2(28, 28)
+	clr.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		if slot_num == 1: parent_a_id = -1
+		else: parent_b_id = -1
+		_sync_stage()
+		_refresh_breeding_deck()
+		_refresh_graph()
+	)
+	row.add_child(clr)
+
+	if slot_num == 1:
+		_slot_a_swatch = sw
+		_slot_a_lbl = lbl
+	else:
+		_slot_b_swatch = sw
+		_slot_b_lbl = lbl
+	return box
+
+
+func _build_settings_overlay() -> void:
+	_settings_overlay = Control.new()
+	_settings_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_settings_overlay.visible = false
+	_ui_root.add_child(_settings_overlay)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.08, 0.12, 0.18, 0.50)
+	_settings_overlay.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_settings_overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(440, 310)
+	card.add_theme_stylebox_override("panel", UITheme.make_box(UITheme.BG_CARD, UITheme.ACCENT_BLUE, 16, 2, 20, 18))
+	center.add_child(card)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	card.add_child(v)
+
+	var ttl := Label.new()
+	ttl.text = "Einstellungen"
+	ttl.add_theme_font_size_override("font_size", 19)
+	ttl.add_theme_color_override("font_color", UITheme.ACCENT_BLUE)
+	v.add_child(ttl)
+
+	_chk_predictions = CheckBox.new()
+	_chk_predictions.text = "Vorhersage-Frage vor neuen Paarungen anzeigen"
+	_chk_predictions.button_pressed = campaign.predictions_enabled
+	_chk_predictions.toggled.connect(func(on: bool) -> void:
+		campaign.predictions_enabled = on
+		campaign.save_state()
+	)
+	v.add_child(_chk_predictions)
+
+	var sep := HSeparator.new()
+	v.add_child(sep)
+
+	var l_lbl := Label.new()
+	l_lbl.text = "Unterrichts-Komfort"
+	l_lbl.add_theme_font_size_override("font_size", 12)
+	l_lbl.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
+	v.add_child(l_lbl)
+
+	_chk_teacher_unlock = CheckBox.new()
+	_chk_teacher_unlock.text = "Alle Kapitel freischalten (Lehrkraft)"
+	_chk_teacher_unlock.button_pressed = campaign.teacher_unlock_all
+	_chk_teacher_unlock.toggled.connect(func(on: bool) -> void:
+		campaign.teacher_unlock_all = on
+		campaign.save_state()
+		_refresh_header()
+	)
+	v.add_child(_chk_teacher_unlock)
+
+	var cam_btn := Button.new()
+	cam_btn.text = "🎥 Kamera-Ansicht zurücksetzen"
+	cam_btn.custom_minimum_size = Vector2(0, 38)
+	cam_btn.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		stage.camera.reset_view()
+	)
+	v.add_child(cam_btn)
+
+	var rst_btn := Button.new()
+	rst_btn.text = "🗑 Fortschritt zurücksetzen (z. B. Schul-iPad)"
+	rst_btn.custom_minimum_size = Vector2(0, 38)
+	rst_btn.add_theme_color_override("font_color", UITheme.ACCENT_RED)
+	rst_btn.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		campaign.reset_all_progress()
+		_settings_overlay.visible = false
+		_sync_camera_block()
+		_load_active_order("ord_01")
+		_refresh_all_ui()
+		_show_toast("Fortschritt wurde komplett zurückgesetzt.")
+	)
+	v.add_child(rst_btn)
+
+	var close_btn := Button.new()
+	close_btn.text = "Schließen"
+	close_btn.custom_minimum_size = Vector2(0, 40)
+	UITheme.style_primary_button(close_btn, UITheme.ACCENT_BLUE)
+	close_btn.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		_settings_overlay.visible = false
+		_sync_camera_block()
+	)
+	v.add_child(close_btn)
+
+
+func _build_complete_overlay() -> void:
+	_complete_overlay = Control.new()
+	_complete_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_complete_overlay.visible = false
+	_ui_root.add_child(_complete_overlay)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.08, 0.12, 0.18, 0.54)
+	_complete_overlay.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_complete_overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(490, 290)
+	card.add_theme_stylebox_override("panel", UITheme.make_box(UITheme.BG_CARD, UITheme.ACCENT_GOLD, 18, 3, 22, 18))
+	center.add_child(card)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	card.add_child(v)
+
+	_complete_title_lbl = Label.new()
+	_complete_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_complete_title_lbl.add_theme_font_size_override("font_size", 22)
+	_complete_title_lbl.add_theme_color_override("font_color", UITheme.ACCENT_GREEN)
+	v.add_child(_complete_title_lbl)
+
+	_complete_stars_lbl = Label.new()
+	_complete_stars_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_complete_stars_lbl.add_theme_font_size_override("font_size", 34)
+	_complete_stars_lbl.add_theme_color_override("font_color", UITheme.ACCENT_GOLD)
+	v.add_child(_complete_stars_lbl)
+
+	_complete_body_lbl = Label.new()
+	_complete_body_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_complete_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_complete_body_lbl.add_theme_font_size_override("font_size", 14)
+	v.add_child(_complete_body_lbl)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+
+	var eval_btn := Button.new()
+	eval_btn.text = "📋 Auswertung (PNG)"
+	eval_btn.custom_minimum_size = Vector2(170, 42)
+	eval_btn.pressed.connect(func() -> void:
+		_complete_overlay.visible = false
+		_open_reflection_card()
+	)
+	row.add_child(eval_btn)
+
+	_complete_next_btn = Button.new()
+	_complete_next_btn.text = "Nächster Auftrag →"
+	_complete_next_btn.custom_minimum_size = Vector2(180, 42)
+	UITheme.style_primary_button(_complete_next_btn, UITheme.ACCENT_GREEN)
+	_complete_next_btn.pressed.connect(_on_next_order_clicked)
+	row.add_child(_complete_next_btn)
+
+	var stay_btn := Button.new()
+	stay_btn.text = "Weiter züchten"
+	stay_btn.custom_minimum_size = Vector2(120, 42)
+	stay_btn.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		_complete_overlay.visible = false
+		_sync_camera_block()
+	)
+	row.add_child(stay_btn)
+
+
+# ==============================================================================
+# SPIELLOGIK & ZUSTANDSWECHSEL
+# ==============================================================================
+
+func _load_active_order(order_id: String) -> void:
+	var order_item := campaign.get_order(order_id)
+	campaign.active_order_id = str(order_item["id"])
+	campaign.active_chapter_id = str(order_item["chapter"])
+	campaign.game_mode = "campaign"
+	campaign.reset_order_tracking()
+
+	predicted_pairs.clear()
+	pending_prediction_result.clear()
+	creatures = campaign.create_starter_creatures_for_order(campaign.active_order_id, 1)
+	next_creature_id = creatures.size() + 1
+
+	# Fokus-Merkmal für Statistik setzen
+	var ftraits: Array = order_item.get("focus_traits", ["coat"])
+	stats_trait = str(ftraits[0]) if ftraits.size() > 0 else "coat"
+
+	# Bei 2 Starttieren direkt bequem als E1/E2 vorsetzen; bei Geheimnis-Aufträgen (>=3 Tiere) bewusst wählen lassen!
+	if creatures.size() == 2:
+		parent_a_id = int(creatures[0]["id"])
+		parent_b_id = int(creatures[1]["id"])
+	else:
+		parent_a_id = int(creatures[0]["id"]) if creatures.size() > 0 else -1
+		parent_b_id = -1
+
+	selected_creature_id = int(creatures[0]["id"]) if creatures.size() > 0 else -1
+	if _order_hint_lbl:
+		_order_hint_lbl.visible = false
+	_sync_stage()
+
+
+func _load_free_lab(chapter_id: String) -> void:
+	campaign.active_chapter_id = chapter_id
+	campaign.game_mode = "free_lab"
+	predicted_pairs.clear()
+	pending_prediction_result.clear()
+
+	if campaign.free_lab_rosters.has(chapter_id) and (campaign.free_lab_rosters[chapter_id] is Array) and (campaign.free_lab_rosters[chapter_id] as Array).size() > 0:
+		creatures = (campaign.free_lab_rosters[chapter_id] as Array).duplicate(true)
+	else:
+		creatures = campaign.create_default_free_lab_creatures(chapter_id, 1)
+		_save_free_lab_roster()
+
+	var max_id := 0
+	for c in creatures:
+		max_id = maxi(max_id, int(c["id"]))
+	next_creature_id = max_id + 1
+	parent_a_id = int(creatures[0]["id"]) if creatures.size() > 0 else -1
+	parent_b_id = int(creatures[1]["id"]) if creatures.size() > 1 else -1
+	selected_creature_id = parent_a_id
+	_enforce_stage_limit()
+	_sync_stage()
+
+
+func _save_free_lab_roster() -> void:
+	if campaign.game_mode == "free_lab":
+		campaign.free_lab_rosters[campaign.active_chapter_id] = creatures.duplicate(true)
+		campaign.save_state()
+
+
+func _on_chapter_clicked(chapter_id: String) -> void:
+	AudioMgr.play_sfx("ui_click")
+	if not campaign.is_chapter_unlocked(chapter_id):
+		_show_toast("🔒 " + campaign.chapter_unlock_hint(chapter_id), 4.5)
+		return
+	if campaign.game_mode == "free_lab":
+		_load_free_lab(chapter_id)
+	else:
+		var ch_orders := campaign.get_orders_for_chapter(chapter_id)
+		if ch_orders.size() > 0:
+			_load_active_order(str(ch_orders[0]["id"]))
+	_refresh_all_ui()
+
+
+func _set_game_mode(mode: String) -> void:
+	AudioMgr.play_sfx("ui_click")
+	if mode == campaign.game_mode:
+		return
+	if mode == "free_lab":
+		_load_free_lab(campaign.active_chapter_id)
+	else:
+		var ch_orders := campaign.get_orders_for_chapter(campaign.active_chapter_id)
+		var target_id := campaign.active_order_id
+		var ok := false
+		for o in ch_orders:
+			if str(o["id"]) == target_id:
+				ok = true
+				break
+		if not ok and ch_orders.size() > 0:
+			target_id = str(ch_orders[0]["id"])
+		_load_active_order(target_id)
+	_refresh_all_ui()
+
+
+func _set_language_mode(lmode: String) -> void:
+	AudioMgr.play_sfx("ui_click")
+	campaign.language_mode = lmode
+	campaign.save_state()
+	_refresh_all_ui()
+
+
+func _get_creature_by_id(cid: int) -> Dictionary:
+	for c in creatures:
+		if int(c["id"]) == cid:
+			return c
+	return {}
+
+
+func _all_creatures_dict() -> Dictionary:
+	var d: Dictionary = {}
+	for c in creatures:
+		d[int(c["id"])] = c
+	return d
+
+
+func _on_creature_selected(cid: int) -> void:
+	AudioMgr.play_sfx("select_pop")
+	selected_creature_id = cid
+	stage.trigger_creature_hop(cid)
+	_sync_stage()
+	_refresh_profile()
+	_refresh_archive_list()
+
+
+func _select_creature_and_ensure_visible(cid: int) -> void:
+	var c := _get_creature_by_id(cid)
+	if c.is_empty():
+		return
+	if bool(c.get("archived", false)):
+		c["archived"] = false
+		_enforce_stage_limit(cid)
+	selected_creature_id = cid
+	_sync_stage()
+	stage.trigger_creature_hop(cid)
+	_refresh_profile()
+	_refresh_archive_list()
+
+
+func _assign_selected_as_parent(slot_num: int) -> void:
+	if selected_creature_id < 0:
+		return
+	var c := _get_creature_by_id(selected_creature_id)
+	if c.is_empty():
+		return
+	AudioMgr.play_sfx("plush_bounce")
+	c["archived"] = false
+	if slot_num == 1:
+		if parent_b_id == selected_creature_id:
+			parent_b_id = -1
+		parent_a_id = selected_creature_id
+	else:
+		if parent_a_id == selected_creature_id:
+			parent_a_id = -1
+		parent_b_id = selected_creature_id
+	_enforce_stage_limit(selected_creature_id)
+	_sync_stage()
+	stage.trigger_creature_hop(selected_creature_id)
+	_refresh_breeding_deck()
+	_refresh_graph()
+	_refresh_archive_list()
+
+
+func _enforce_stage_limit(protected_id: int = -1) -> void:
+	## Performance-Schutz: Maximal 15 aktive 3D-Modelle gleichzeitig auf dem Gehege;
+	## ältere Nicht-Eltern rutschen sauber ins Archiv.
+	var active: Array = []
+	for c in creatures:
+		if not bool(c.get("archived", false)):
+			active.append(c)
+
+	while active.size() > DioramaStage.MAX_VISIBLE_CREATURES:
+		var archived_one := false
+		for c in active:
+			var cid := int(c["id"])
+			var is_protected := (
+				cid == parent_a_id
+				or cid == parent_b_id
+				or cid == protected_id
+				or cid == selected_creature_id
+				or bool(c.get("is_genotype_hidden", false))
+			)
+			if not is_protected:
+				c["archived"] = true
+				active.erase(c)
+				archived_one = true
+				break
+		if not archived_one:
+			# Notfall: ältestes nicht-Elterntier archivieren
+			for c in active:
+				var cid := int(c["id"])
+				if cid != parent_a_id and cid != parent_b_id:
+					c["archived"] = true
+					active.erase(c)
+					archived_one = true
+					break
+			if not archived_one:
+				break
+
+
+func _sync_stage() -> void:
+	stage.sync_creatures(creatures, parent_a_id, parent_b_id, selected_creature_id)
+
+
+func _sync_camera_block() -> void:
+	var any_modal := (
+		(_punnett_modal != null and _punnett_modal.visible)
+		or (_prediction_modal != null and _prediction_modal.visible)
+		or (_pedigree_modal != null and _pedigree_modal.visible)
+		or (_reflection_modal != null and _reflection_modal.visible)
+		or (_settings_overlay != null and _settings_overlay.visible)
+		or (_complete_overlay != null and _complete_overlay.visible)
+	)
+	if stage and stage.camera:
+		stage.camera.input_blocked = any_modal
+
+
+# ==============================================================================
+# ZÜCHTEN, VORHERSAGE & SCHLÜPFEN
+# ==============================================================================
+
+func _on_open_punnett() -> void:
+	var pa := _get_creature_by_id(parent_a_id)
+	var pb := _get_creature_by_id(parent_b_id)
+	if pa.is_empty() or pb.is_empty():
+		AudioMgr.play_sfx("ui_click")
+		_show_toast("Wähle zuerst Elternteil 1 und Elternteil 2 aus!")
+		return
+	AudioMgr.play_sfx("select_pop")
+	var ftraits := ["coat"]
+	if campaign.game_mode == "campaign":
+		var order_item := campaign.get_order(campaign.active_order_id)
+		ftraits = order_item.get("focus_traits", ["coat"])
+	_punnett_modal.open_for_parents(pa, pb, campaign.active_chapter_id, campaign.language_mode, ftraits)
+	_sync_camera_block()
+
+
+func _on_punnett_completed() -> void:
+	campaign.current_order_used_punnett = true
+
+
+func _on_breed_pressed() -> void:
+	if stage.is_hatching():
+		return
+	var pa := _get_creature_by_id(parent_a_id)
+	var pb := _get_creature_by_id(parent_b_id)
+	if pa.is_empty() or pb.is_empty():
+		AudioMgr.play_sfx("ui_click")
+		_show_toast("Setze zuerst zwei verschiedene Elterntiere in E1 und E2!")
+		return
+	if int(pa["id"]) == int(pb["id"]):
+		_show_toast("Bitte wähle zwei verschiedene Tiere als Eltern aus!")
+		return
+
+	# Vorhersage-Frage (einmal pro neuer Eltern-Kombination, sofern aktiviert)
+	var target_info := _pick_prediction_target(pa, pb)
+	var pair_key := "%d_%d_%s" % [mini(parent_a_id, parent_b_id), maxi(parent_a_id, parent_b_id), str(target_info["trait"])]
+	if campaign.predictions_enabled and not predicted_pairs.has(pair_key):
+		predicted_pairs[pair_key] = true
+		_prediction_modal.open_prediction(
+			pa, pb, campaign.active_chapter_id, campaign.language_mode,
+			str(target_info["trait"]), str(target_info["value"]), str(target_info["label"])
+		)
+		_sync_camera_block()
+		return
+
+	pending_prediction_result.clear()
+	_execute_breeding(pa, pb)
+
+
+func _pick_prediction_target(_pa: Dictionary, _pb: Dictionary) -> Dictionary:
+	# Passend zum aktiven Auftrag bzw. aktiven Statistik-Merkmal eine spannende Vorhersage wählen
+	if campaign.game_mode == "campaign":
+		var order_item := campaign.get_order(campaign.active_order_id)
+		var goal: Dictionary = order_item.get("goal", {})
+		var req_p: Dictionary = goal.get("required_phenotype", {})
+		if req_p.has("coat"):
+			var c := str(req_p["coat"])
+			return {"trait": "coat", "value": c, "label": GeneticsEngine.coat_label(c, campaign.language_mode)}
+		if req_p.has("ears"):
+			var e := str(req_p["ears"])
+			return {"trait": "ears", "value": e, "label": GeneticsEngine.ears_label(e)}
+		if str(goal.get("type", "")) == "all_coat_phenotypes":
+			var mid := "green" if campaign.active_chapter_id == GeneticsEngine.CHAPTER_INTERMEDIATE else "spotted"
+			return {"trait": "coat", "value": mid, "label": GeneticsEngine.coat_label(mid, campaign.language_mode)}
+
+	# Fallback je nach Kapitel
+	if campaign.active_chapter_id == GeneticsEngine.CHAPTER_INTERMEDIATE:
+		return {"trait": "coat", "value": "green", "label": GeneticsEngine.coat_label("green", campaign.language_mode)}
+	if campaign.active_chapter_id == GeneticsEngine.CHAPTER_CODOMINANT:
+		return {"trait": "coat", "value": "spotted", "label": GeneticsEngine.coat_label("spotted", campaign.language_mode)}
+	return {"trait": "coat", "value": "yellow", "label": "Gelbes Fell"}
+
+
+func _on_prediction_submitted(result: Dictionary) -> void:
+	_sync_camera_block()
+	pending_prediction_result = result
+	campaign.total_predictions += 1
+	if bool(result.get("correct", false)):
+		campaign.correct_predictions += 1
+		campaign.current_order_prediction_hit = true
+	campaign.save_state()
+
+	var pa := _get_creature_by_id(parent_a_id)
+	var pb := _get_creature_by_id(parent_b_id)
+	if not pa.is_empty() and not pb.is_empty():
+		_execute_breeding(pa, pb)
+
+
+func _execute_breeding(pa: Dictionary, pb: Dictionary) -> void:
+	campaign.current_order_breedings += 1
+	var batch: Array = []
+	for i in range(litter_size):
+		var child := GeneticsEngine.breed(pa, pb, campaign.active_chapter_id, next_creature_id, _rng)
+		next_creature_id += 1
+		batch.append(child)
+
+	if litter_size >= 20:
+		# +20 Schnellzucht: direkt auswerten, nur 2 Repräsentanten auf Bühne holen, übrige sauber ins Archiv!
+		AudioMgr.play_sfx("egg_hatch")
+		for idx in range(batch.size()):
+			if idx >= 2:
+				batch[idx]["archived"] = true
+			creatures.append(batch[idx])
+		_enforce_stage_limit()
+		_finalize_hatch(batch)
+	else:
+		# 1 Ei oder 4er-Wurf mit 3D-Ei-Animation im Nest!
+		_btn_breed.disabled = true
+		stage.start_egg_hatch(batch)
+
+
+func _on_eggs_hatched(offspring_list: Array) -> void:
+	_btn_breed.disabled = false
+	for child in offspring_list:
+		creatures.append(child)
+	_enforce_stage_limit(int(offspring_list[-1]["id"]) if offspring_list.size() > 0 else -1)
+	_finalize_hatch(offspring_list)
+
+
+func _finalize_hatch(batch: Array) -> void:
+	if batch.size() > 0:
+		selected_creature_id = int(batch[0]["id"])
+	_sync_stage()
+	_save_free_lab_roster()
+	_show_post_hatch_feedback(batch)
+	_refresh_all_ui()
+	_check_campaign_completion()
+
+
+func _show_post_hatch_feedback(batch: Array) -> void:
+	if batch.is_empty():
+		return
+	if not pending_prediction_result.is_empty():
+		var pr := pending_prediction_result
+		pending_prediction_result.clear()
+		if bool(pr.get("is_mystery", false)):
+			var ok_txt := "Starke Hypothese!" if bool(pr["correct"]) else "Guter Versuch – merke dir: Ein rezessives Junges beweist Mischerbigkeit!"
+			_show_toast("%s Prüfe nun die %d Nachkommen und stelle im Steckbrief deine Diagnose." % [ok_txt, batch.size()], 5.5)
+		else:
+			var tk := str(pr["target_trait"])
+			var tv := str(pr["target_value"])
+			var hits := 0
+			for b in batch:
+				if str(b["phenotype"][tk]) == tv:
+					hits += 1
+			var actual_pct := int(round(float(hits) * 100.0 / float(batch.size())))
+			var exp_pct := int(pr["expected_pct"])
+			var ch_pct := int(pr["chosen_pct"])
+			var verdict := "Volltreffer bei deiner Vermutung!" if bool(pr["correct"]) else "Spannender Vergleich!"
+			var rnd_note := ""
+			if absi(actual_pct - exp_pct) >= 15 and batch.size() <= 4:
+				rnd_note = " (Kleine Stichprobe – Zufall schwankt! Teste gern +20!)"
+			_show_toast("%s Vermutung: %d %% · Theorie: %d %% · Ergebnis: %d von %d (%d %%)%s" % [
+				verdict, ch_pct, exp_pct, hits, batch.size(), actual_pct, rnd_note
+			], 6.2)
+		return
+
+	if batch.size() == 1:
+		var c: Dictionary = batch[0]
+		_show_toast("🐣 %s ist geschlüpft! (%s)" % [str(c["name"]), GeneticsEngine.phenotype_summary(c["phenotype"], campaign.language_mode)], 3.8)
+	else:
+		var counts: Dictionary = {}
+		for b in batch:
+			var ck := GeneticsEngine.coat_short_label(str(b["phenotype"]["coat"]))
+			counts[ck] = int(counts.get(ck, 0)) + 1
+		var parts: Array[String] = []
+		for k in counts.keys():
+			parts.append("%d× %s" % [int(counts[k]), str(k)])
+		_show_toast("🐣 %d Nachkommen geschlüpft: %s" % [batch.size(), ", ".join(parts)], 4.5)
+
+
+func _show_toast(msg: String, duration: float = 3.5) -> void:
+	if _toast_lbl == null or _toast_panel == null:
+		return
+	_toast_lbl.text = msg
+	_toast_panel.visible = true
+	_toast_timer = duration
+
+
+# ==============================================================================
+# GEHEIMNIS-TIER DIAGNOSE & KAMPAGNEN-ABSCHLUSS
+# ==============================================================================
+
+func _has_tested_mystery_with_recessive(mystery_creature: Dictionary, trait_key: String) -> Dictionary:
+	var mid := int(mystery_creature["id"])
+	var total_children := 0
+	var rec_children := 0
+	var tested_with_rec_partner := false
+	var rec_allele := "f" if trait_key == "coat" else ("o" if trait_key == "ears" else "s")
+	var rec_pheno := "yellow" if trait_key == "coat" else ("round" if trait_key == "ears" else "smooth")
+	var all_d := _all_creatures_dict()
+
+	for c in creatures:
+		var pa := int(c.get("parent_a_id", -1))
+		var pb := int(c.get("parent_b_id", -1))
+		if pa != mid and pb != mid:
+			continue
+		var other_id := pb if pa == mid else pa
+		if all_d.has(other_id):
+			var other: Dictionary = all_d[other_id]
+			var opair: Array = other["genotype"][trait_key]
+			if str(opair[0]) == rec_allele and str(opair[1]) == rec_allele:
+				tested_with_rec_partner = true
+				total_children += 1
+				if str(c["phenotype"][trait_key]) == rec_pheno:
+					rec_children += 1
+	return {
+		"tested_valid": tested_with_rec_partner,
+		"total": total_children,
+		"rec_count": rec_children,
+	}
+
+
+func _on_diagnose_trait(creature_id: int, trait_key: String, guess_homozygous: bool) -> void:
+	var c := _get_creature_by_id(creature_id)
+	if c.is_empty():
+		return
+	var test_info := _has_tested_mystery_with_recessive(c, trait_key)
+	if not bool(test_info["tested_valid"]) or int(test_info["total"]) < 1:
+		AudioMgr.play_sfx("ui_click")
+		var rec_desc := "gelben Tier (ff)" if trait_key == "coat" else "rundohrigen Tier (oo)"
+		_show_toast("Führe zuerst eine Testkreuzung mit dem %s durch, damit du echte Beweise hast!" % rec_desc, 4.8)
+		return
+
+	var actually_homo := GeneticsEngine.is_homozygous(c["genotype"][trait_key])
+	if guess_homozygous == actually_homo:
+		AudioMgr.play_sfx("predict_correct")
+		c["diagnosed_traits"][trait_key] = true
+		var pair_str := GeneticsEngine.format_pair(trait_key, c["genotype"][trait_key], campaign.active_chapter_id, false)
+		var evidence := ""
+		if actually_homo:
+			evidence = "Alle %d Testkreuzungs-Nachkommen zeigten das starke/dominante Merkmal!" % int(test_info["total"])
+		else:
+			evidence = "%d von %d Nachkommen zeigten das schwache/rezessive Merkmal!" % [int(test_info["rec_count"]), int(test_info["total"])]
+		_show_toast("✓ Richtig entlarvt: %s (%s)" % [pair_str, evidence], 5.2)
+		_sync_stage()
+		_refresh_all_ui()
+		_check_campaign_completion()
+	else:
+		AudioMgr.play_sfx("plush_bounce")
+		if int(test_info["rec_count"]) > 0:
+			_show_toast("Schau genau hin: Es sind bereits %d rezessive/schwache Junge geschlüpft – also MUSS das Tier mischerbig sein!" % int(test_info["rec_count"]), 5.2)
+		else:
+			_show_toast("Noch kein Beweis dafür! Züchte bei Bedarf noch einen 4er-Wurf mit dem rezessiven Testpartner und prüfe genau.", 4.8)
+
+
+func _check_campaign_completion() -> void:
+	if campaign.game_mode != "campaign":
+		return
+	var res := campaign.evaluate_order_goal(campaign.active_order_id, creatures)
+	if bool(res["completed"]) and not campaign.current_order_completed_popup_shown:
+		campaign.current_order_completed_popup_shown = true
+		var stars := campaign.compute_stars_for_current_order()
+		var newly_unlocked := campaign.record_order_completion(campaign.active_order_id, stars)
+		AudioMgr.play_sfx("star_jingle", -2.5, 0.0)
+		_show_completion_popup(stars, newly_unlocked)
+		_refresh_header()
+		_refresh_left_panel()
+
+
+func _show_completion_popup(stars: int, newly_unlocked: bool) -> void:
+	var order_item := campaign.get_order(campaign.active_order_id)
+	_complete_title_lbl.text = "🎉 Auftrag erfüllt!"
+	_complete_stars_lbl.text = "★".repeat(stars) + "☆".repeat(3 - stars)
+
+	var reasons: Array[String] = ["✓ Auftragsziel erreicht (+1 ★)"]
+	if campaign.current_order_used_punnett or campaign.current_order_prediction_hit:
+		reasons.append("✓ Kreuzungsquadrat genutzt / Vorhersage getroffen (+1 ★)")
+	else:
+		reasons.append("○ Tipp für +1 ★: Kreuzungsquadrat oder Vorhersage nutzen")
+	if stars == 3:
+		reasons.append("✓ Effizient & ohne Voll-Tipp gelöst (+1 ★)")
+	if newly_unlocked:
+		reasons.append("\n🔓 Neues Kapitel freigeschaltet! Schau oben in die Kapitelleiste!")
+
+	_complete_body_lbl.text = "%s\n\n%s" % [campaign.get_text(order_item, "title"), "\n".join(reasons)]
+
+	# Gibt es einen nächsten Auftrag?
+	var next_ord := _find_next_order_id(campaign.active_order_id)
+	_complete_next_btn.visible = (next_ord != "")
+	_complete_overlay.visible = true
+	_sync_camera_block()
+
+
+func _find_next_order_id(cur_id: String) -> String:
+	for i in range(campaign.orders.size() - 1):
+		if str(campaign.orders[i]["id"]) == cur_id:
+			var nxt: Dictionary = campaign.orders[i + 1]
+			if campaign.is_chapter_unlocked(str(nxt["chapter"])):
+				return str(nxt["id"])
+	return ""
+
+
+func _on_next_order_clicked() -> void:
+	AudioMgr.play_sfx("select_pop")
+	_complete_overlay.visible = false
+	_sync_camera_block()
+	var nxt := _find_next_order_id(campaign.active_order_id)
+	if nxt != "":
+		_load_active_order(nxt)
+		_refresh_all_ui()
+
+
+func _on_show_hint() -> void:
+	AudioMgr.play_sfx("ui_click")
+	campaign.current_order_used_hint = true
+	var order_item := campaign.get_order(campaign.active_order_id)
+	_order_hint_lbl.text = "💡 Tipp: " + campaign.get_text(order_item, "hint")
+	_order_hint_lbl.visible = true
+
+
+func _on_freelab_add_custom() -> void:
+	AudioMgr.play_sfx("select_pop")
+	var coat_map := [["F", "F"], ["F", "f"], ["f", "f"]]
+	var ears_map := [["O", "O"], ["O", "o"], ["o", "o"]]
+	var tail_map := [["S", "S"], ["S", "s"], ["s", "s"]]
+	var c_pair: Array = coat_map[_fl_coat_opt.selected]
+	var e_pair: Array = ears_map[_fl_ears_opt.selected]
+	var t_pair: Array = tail_map[_fl_tail_opt.selected]
+
+	var hidden: Array = []
+	if _fl_mystery_chk.button_pressed and campaign.active_chapter_id == GeneticsEngine.CHAPTER_DOM_REC:
+		if str(c_pair[0]) == "F":
+			hidden.append("coat")
+		if str(e_pair[0]) == "O":
+			hidden.append("ears")
+
+	var nc := GeneticsEngine.make_creature(
+		next_creature_id,
+		"Labor-%d" % next_creature_id,
+		c_pair,
+		e_pair,
+		t_pair,
+		campaign.active_chapter_id,
+		0,
+		-1,
+		-1,
+		hidden,
+		_rng.randf_range(0.5, 45.0)
+	)
+	next_creature_id += 1
+	creatures.append(nc)
+	_enforce_stage_limit(int(nc["id"]))
+	selected_creature_id = int(nc["id"])
+	_sync_stage()
+	_save_free_lab_roster()
+	_refresh_all_ui()
+	_show_toast("Neues Starttier %s ins Gehege gesetzt!" % str(nc["name"]))
+
+
+func _on_freelab_reset() -> void:
+	AudioMgr.play_sfx("ui_click")
+	campaign.free_lab_rosters.erase(campaign.active_chapter_id)
+	_load_free_lab(campaign.active_chapter_id)
+	_refresh_all_ui()
+	_show_toast("Freies Labor zurückgesetzt.")
+
+
+func _open_pedigree_for_selected() -> void:
+	if selected_creature_id < 0:
+		return
+	AudioMgr.play_sfx("select_pop")
+	_pedigree_modal.open_for_creature(selected_creature_id, _all_creatures_dict(), campaign.language_mode)
+	_sync_camera_block()
+
+
+func _open_reflection_card() -> void:
+	AudioMgr.play_sfx("select_pop")
+	var gdata := _build_graph_data()
+	_reflection_modal.open_reflection(campaign, gdata["cats"], int(gdata["n"]), bool(gdata["has_exp"]))
+	_sync_camera_block()
+
+
+# ==============================================================================
+# UI-AKTUALISIERUNG
+# ==============================================================================
+
+func _refresh_all_ui() -> void:
+	_refresh_header()
+	_refresh_left_panel()
+	_refresh_profile()
+	_refresh_breeding_deck()
+	_refresh_graph()
+	_refresh_archive_list()
+
+
+func _refresh_header() -> void:
+	_stars_hdr_lbl.text = "★ %d/%d" % [campaign.get_total_stars(), campaign.get_max_stars()]
+	for ch in campaign.chapters:
+		var ch_id := str(ch["id"])
+		var b: Button = _chapter_buttons[ch_id]
+		var unlocked := campaign.is_chapter_unlocked(ch_id)
+		var done_n := campaign.get_completed_count_in_chapter(ch_id)
+		var total_n := campaign.get_orders_for_chapter(ch_id).size()
+		var prefix := "" if unlocked else "🔒 "
+		b.text = "%s%s (%d/%d)" % [prefix, str(ch["short_title"]), done_n, total_n]
+		UITheme.style_header_pill(b, ch_id == campaign.active_chapter_id, UITheme.ACCENT_BLUE)
+		if not unlocked:
+			b.tooltip_text = campaign.chapter_unlock_hint(ch_id)
+		else:
+			b.tooltip_text = campaign.get_text(ch, "title")
+
+	UITheme.style_header_pill(_btn_mode_campaign, campaign.game_mode == "campaign", UITheme.ACCENT_GREEN)
+	UITheme.style_header_pill(_btn_mode_freelab, campaign.game_mode == "free_lab", UITheme.ACCENT_GREEN)
+	UITheme.style_header_pill(_btn_lang_entdecker, campaign.language_mode == "entdecker", UITheme.ACCENT_GOLD)
+	UITheme.style_header_pill(_btn_lang_forscher, campaign.language_mode == "forscher", UITheme.ACCENT_GOLD)
+	_btn_mute.text = "🔇" if AudioMgr.muted else "🔊"
+
+	var active_ch := campaign.get_chapter(campaign.active_chapter_id)
+	_allele_legend_lbl.text = campaign.get_text(active_ch, "allele_legend")
+
+
+func _refresh_left_panel() -> void:
+	_campaign_card.visible = (campaign.game_mode == "campaign")
+	_freelab_card.visible = (campaign.game_mode == "free_lab")
+	if campaign.game_mode != "campaign":
+		return
+
+	# Auftrags-Auswahlleiste
+	for ch in _order_selector_box.get_children():
+		ch.queue_free()
+	for o in campaign.get_orders_for_chapter(campaign.active_chapter_id):
+		var oid := str(o["id"])
+		var stars := int(campaign.order_stars.get(oid, 0))
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(36, 36)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.text = "%d%s" % [int(o["number"]), ("★" if stars > 0 else "")]
+		b.add_theme_font_size_override("font_size", 12)
+		if oid == campaign.active_order_id:
+			UITheme.style_primary_button(b, UITheme.ACCENT_BLUE)
+		elif stars > 0:
+			b.add_theme_stylebox_override("normal", UITheme.make_box(Color(0.92, 0.98, 0.92), UITheme.ACCENT_GREEN, 8, 1, 4, 4))
+		b.pressed.connect(func() -> void:
+			AudioMgr.play_sfx("ui_click")
+			_load_active_order(oid)
+			_refresh_all_ui()
+		)
+		_order_selector_box.add_child(b)
+
+	var order_item := campaign.get_order(campaign.active_order_id)
+	var cust_id := str(order_item.get("customer", "pluesch_museum"))
+	var cust: Dictionary = campaign.customers.get(cust_id, {})
+	_customer_avatar.set_customer(cust)
+	_customer_name_lbl.text = "%s · %s" % [str(cust.get("name", "")), str(cust.get("place", ""))]
+	_order_title_lbl.text = campaign.get_text(order_item, "title")
+	_order_story_lbl.text = campaign.get_text(order_item, "story")
+	_order_goal_lbl.text = "🎯 Ziel: " + campaign.get_text(order_item, "goal")
+
+	var eval := campaign.evaluate_order_goal(campaign.active_order_id, creatures)
+	var earned := int(campaign.order_stars.get(campaign.active_order_id, 0))
+	var star_tag := ("  (" + "★".repeat(earned) + ")") if earned > 0 else ""
+	_order_progress_lbl.text = str(eval["progress_text"]) + star_tag
+
+
+func _refresh_profile() -> void:
+	for ch in _profile_swatch_host.get_children():
+		ch.queue_free()
+
+	var c := _get_creature_by_id(selected_creature_id)
+	if c.is_empty():
+		_profile_title_lbl.text = "Steckbrief (Tier wählen)"
+		_profile_details_lbl.text = "Tippe auf ein Plüsch-Monster im Gehege."
+		_profile_btn_e1.disabled = true
+		_profile_btn_e2.disabled = true
+		_profile_btn_pedigree.disabled = true
+		_mystery_diag_panel.visible = false
+		return
+
+	_profile_btn_e1.disabled = false
+	_profile_btn_e2.disabled = false
+	_profile_btn_pedigree.disabled = false
+
+	var pheno: Dictionary = c["phenotype"]
+	_profile_swatch_host.add_child(UITheme.make_coat_swatch(str(pheno["coat"]), Vector2(22, 22)))
+	_profile_title_lbl.text = "%s (%s)" % [str(c["name"]), str(c["generation"])]
+
+	var all_d := _all_creatures_dict()
+	var pa_name := str(all_d[int(c["parent_a_id"])]["name"]) if all_d.has(int(c["parent_a_id"])) else "—"
+	var pb_name := str(all_d[int(c["parent_b_id"])]["name"]) if all_d.has(int(c["parent_b_id"])) else "—"
+	var parent_line := "Starttier (P)" if int(c["parent_a_id"]) < 0 else ("%s × %s" % [pa_name, pb_name])
+
+	var geno_txt := GeneticsEngine.format_creature_genotype(c)
+	var geno_label := "Erbanlagen" if campaign.language_mode == "entdecker" else "Genotyp"
+	var pheno_label := "Aussehen" if campaign.language_mode == "entdecker" else "Phänotyp"
+
+	var coat_zyg := ""
+	if not GeneticsEngine.is_trait_hidden(c, "coat"):
+		coat_zyg = " (%s)" % GeneticsEngine.zygosity_label(c["genotype"]["coat"], campaign.language_mode)
+
+	_profile_details_lbl.text = "[b]%s:[/b]\n%s %s\n%s %s · %s %s\n[b]%s:[/b] [color=#2D7DD2]%s[/color]%s\n[b]Eltern:[/b] %s" % [
+		pheno_label,
+		GeneticsEngine.coat_symbol(str(pheno["coat"])),
+		GeneticsEngine.coat_label(str(pheno["coat"]), campaign.language_mode),
+		GeneticsEngine.ears_symbol(str(pheno["ears"])),
+		GeneticsEngine.ears_label(str(pheno["ears"])),
+		GeneticsEngine.tail_symbol(str(pheno["tail"])),
+		GeneticsEngine.tail_label(str(pheno["tail"])),
+		geno_label,
+		geno_txt,
+		coat_zyg,
+		parent_line,
+	]
+
+	# Geheimnis-Diagnose-Box aufbauen, falls noch versteckte Merkmale vorliegen
+	for ch in _mystery_diag_box.get_children():
+		ch.queue_free()
+	var unresolved: Array[String] = []
+	for tk in c.get("hidden_traits", []):
+		if GeneticsEngine.is_trait_hidden(c, str(tk)):
+			unresolved.append(str(tk))
+
+	_mystery_diag_panel.visible = not unresolved.is_empty()
+	if not unresolved.is_empty():
+		var mh := Label.new()
+		mh.text = "🔎 Geheimnis-Diagnose (%s)" % str(c["name"])
+		mh.add_theme_font_size_override("font_size", 13)
+		mh.add_theme_color_override("font_color", UITheme.ACCENT_ORANGE)
+		_mystery_diag_box.add_child(mh)
+
+		for tk in unresolved:
+			var tinfo := _has_tested_mystery_with_recessive(c, tk)
+			var tname := "Fellfarbe (F?)" if tk == "coat" else "Ohrenform (O?)"
+			var status := ""
+			if bool(tinfo["tested_valid"]):
+				status = "Testkreuzung: n=%d (%d rezessiv/schwach)" % [int(tinfo["total"]), int(tinfo["rec_count"])]
+			else:
+				status = "Noch nicht mit rezessivem Partner (%s) gekreuzt!" % ("ff" if tk == "coat" else "oo")
+			var ml := Label.new()
+			ml.text = "%s\n%s" % [tname, status]
+			ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ml.add_theme_font_size_override("font_size", 11)
+			_mystery_diag_box.add_child(ml)
+
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 6)
+			_mystery_diag_box.add_child(row)
+
+			var homo_txt := ("Reinerbig (%s)" if campaign.language_mode == "entdecker" else "Homozygot (%s)") % ("FF" if tk == "coat" else "OO")
+			var het_txt := ("Mischerbig (%s)" if campaign.language_mode == "entdecker" else "Heterozygot (%s)") % ("Ff" if tk == "coat" else "Oo")
+
+			var b_homo := Button.new()
+			b_homo.text = homo_txt
+			b_homo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b_homo.add_theme_font_size_override("font_size", 11)
+			var tkey := tk
+			var cid := int(c["id"])
+			b_homo.pressed.connect(func() -> void: _on_diagnose_trait(cid, tkey, true))
+			row.add_child(b_homo)
+
+			var b_het := Button.new()
+			b_het.text = het_txt
+			b_het.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b_het.add_theme_font_size_override("font_size", 11)
+			b_het.pressed.connect(func() -> void: _on_diagnose_trait(cid, tkey, false))
+			row.add_child(b_het)
+
+
+func _refresh_breeding_deck() -> void:
+	_update_slot_ui(1, _get_creature_by_id(parent_a_id), _slot_a_swatch, _slot_a_lbl)
+	_update_slot_ui(2, _get_creature_by_id(parent_b_id), _slot_b_swatch, _slot_b_lbl)
+
+	for sz in _litter_btns.keys():
+		var b: Button = _litter_btns[sz]
+		if int(sz) == litter_size:
+			UITheme.style_primary_button(b, UITheme.ACCENT_BLUE)
+		else:
+			b.remove_theme_stylebox_override("normal")
+			b.remove_theme_stylebox_override("hover")
+			b.remove_theme_color_override("font_color")
+			b.remove_theme_color_override("font_hover_color")
+
+	var is_breed_ready := (not _get_creature_by_id(parent_a_id).is_empty()) and (not _get_creature_by_id(parent_b_id).is_empty()) and (parent_a_id != parent_b_id)
+	_btn_punnett.disabled = not is_breed_ready
+	_btn_breed.disabled = (not is_breed_ready) or stage.is_hatching()
+
+
+func _update_slot_ui(slot_num: int, c: Dictionary, sw_host: Control, lbl: Label) -> void:
+	for ch in sw_host.get_children():
+		ch.queue_free()
+	if c.is_empty():
+		lbl.text = "Elternteil %d\n(Tier auswählen)" % slot_num
+		return
+	sw_host.add_child(UITheme.make_coat_swatch(str(c["phenotype"]["coat"]), Vector2(20, 20)))
+	lbl.text = "E%d: %s\n%s" % [slot_num, str(c["name"]), GeneticsEngine.format_creature_genotype(c)]
+
+
+func _build_graph_data() -> Dictionary:
+	var pa := _get_creature_by_id(parent_a_id)
+	var pb := _get_creature_by_id(parent_b_id)
+	var has_parents := (not pa.is_empty()) and (not pb.is_empty())
+	var hide_exp := false
+	if has_parents:
+		hide_exp = GeneticsEngine.is_trait_hidden(pa, stats_trait) or GeneticsEngine.is_trait_hidden(pb, stats_trait)
+
+	var exp_dist: Dictionary = {}
+	if has_parents and not hide_exp:
+		exp_dist = GeneticsEngine.compute_single_trait_distribution(pa, pb, campaign.active_chapter_id, stats_trait)
+
+	# Zähle Nachkommen (Generation >= 1) — bevorzugt des aktuellen Elternpaares, sonst alle Nachkommen der Aufgabe
+	var matching_offspring: Array = []
+	for c in creatures:
+		if int(c.get("gen_num", 0)) < 1:
+			continue
+		if has_parents:
+			var cpa := int(c.get("parent_a_id", -1))
+			var cpb := int(c.get("parent_b_id", -1))
+			if (cpa == parent_a_id and cpb == parent_b_id) or (cpa == parent_b_id and cpb == parent_a_id):
+				matching_offspring.append(c)
+	if matching_offspring.is_empty():
+		for c in creatures:
+			if int(c.get("gen_num", 0)) >= 1:
+				matching_offspring.append(c)
+
+	var n := matching_offspring.size()
+	var counts: Dictionary = {}
+	for c in matching_offspring:
+		var v := str(c["phenotype"][stats_trait])
+		counts[v] = int(counts.get(v, 0)) + 1
+
+	var cats: Array = []
+	if stats_trait == "coat":
+		var order := ["blue", "yellow"]
+		if campaign.active_chapter_id == GeneticsEngine.CHAPTER_INTERMEDIATE:
+			order = ["blue", "green", "yellow"]
+		elif campaign.active_chapter_id == GeneticsEngine.CHAPTER_CODOMINANT:
+			order = ["blue", "spotted", "yellow"]
+		for ck in order:
+			var cnt := int(counts.get(ck, 0))
+			cats.append({
+				"key": ck,
+				"label": GeneticsEngine.coat_short_label(ck),
+				"symbol": GeneticsEngine.coat_symbol(ck),
+				"color": GeneticsEngine.coat_color(ck),
+				"is_spotted": ck == "spotted",
+				"expected": float(exp_dist.get(ck, 0.0)),
+				"actual": float(cnt) / float(maxi(1, n)) if n > 0 else 0.0,
+				"count": cnt,
+			})
+	elif stats_trait == "ears":
+		for ek in ["pointy", "round"]:
+			var cnt := int(counts.get(ek, 0))
+			cats.append({
+				"key": ek,
+				"label": "Spitz" if ek == "pointy" else "Rund",
+				"symbol": GeneticsEngine.ears_symbol(ek),
+				"color": UITheme.ACCENT_BLUE if ek == "pointy" else UITheme.ACCENT_ORANGE,
+				"is_spotted": false,
+				"expected": float(exp_dist.get(ek, 0.0)),
+				"actual": float(cnt) / float(maxi(1, n)) if n > 0 else 0.0,
+				"count": cnt,
+			})
+	else:
+		for tk in ["bushy", "smooth"]:
+			var cnt := int(counts.get(tk, 0))
+			cats.append({
+				"key": tk,
+				"label": "Buschig" if tk == "bushy" else "Glatt",
+				"symbol": GeneticsEngine.tail_symbol(tk),
+				"color": UITheme.ACCENT_GREEN if tk == "bushy" else UITheme.ACCENT_GOLD,
+				"is_spotted": false,
+				"expected": float(exp_dist.get(tk, 0.0)),
+				"actual": float(cnt) / float(maxi(1, n)) if n > 0 else 0.0,
+				"count": cnt,
+			})
+
+	return {"cats": cats, "n": n, "has_exp": has_parents and not hide_exp}
+
+
+func _refresh_graph() -> void:
+	for tk in _stats_trait_btns.keys():
+		var b: Button = _stats_trait_btns[tk]
+		if str(tk) == stats_trait:
+			UITheme.style_primary_button(b, UITheme.ACCENT_BLUE)
+		else:
+			b.remove_theme_stylebox_override("normal")
+			b.remove_theme_stylebox_override("hover")
+			b.remove_theme_color_override("font_color")
+			b.remove_theme_color_override("font_hover_color")
+
+	var gdata := _build_graph_data()
+	var t_title := "Fellfarbe: Theorie vs. Realität" if stats_trait == "coat" else ("Ohren: Theorie vs. Realität" if stats_trait == "ears" else "Schwanz: Theorie vs. Realität")
+	_graph_renderer.set_data(gdata["cats"], int(gdata["n"]), t_title, bool(gdata["has_exp"]))
+
+
+func _refresh_archive_list() -> void:
+	for ch in _archive_list.get_children():
+		ch.queue_free()
+
+	var active_cnt := 0
+	var arch_cnt := 0
+	for c in creatures:
+		if bool(c.get("archived", false)): arch_cnt += 1
+		else: active_cnt += 1
+	_archive_count_lbl.text = "Gehege (%d/%d) & Archiv (%d)" % [active_cnt, DioramaStage.MAX_VISIBLE_CREATURES, arch_cnt]
+
+	# Neueste zuerst anzeigen (auf max. 28 Einträge begrenzen für flüssiges UI bei vielen +20-Zuchten)
+	var shown := 0
+	for idx in range(creatures.size() - 1, -1, -1):
+		if shown >= 28:
+			var more := Label.new()
+			more.text = "… + %d weitere im Archiv" % (creatures.size() - shown)
+			more.add_theme_font_size_override("font_size", 11)
+			more.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
+			_archive_list.add_child(more)
+			break
+		shown += 1
+		var c: Dictionary = creatures[idx]
+		var cid := int(c["id"])
+		var is_arch := bool(c.get("archived", false))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 5)
+
+		row.add_child(UITheme.make_coat_swatch(str(c["phenotype"]["coat"]), Vector2(16, 16)))
+
+		var btn := Button.new()
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.custom_minimum_size = Vector2(0, 30)
+		btn.add_theme_font_size_override("font_size", 11)
+		var tag := " [Archiv]" if is_arch else (" [E1]" if cid == parent_a_id else (" [E2]" if cid == parent_b_id else ""))
+		btn.text = "%s (%s) · %s%s" % [str(c["name"]), str(c["generation"]), GeneticsEngine.format_creature_genotype(c, ["coat"]), tag]
+		if cid == selected_creature_id:
+			UITheme.style_primary_button(btn, UITheme.ACCENT_BLUE)
+		btn.pressed.connect(func() -> void:
+			AudioMgr.play_sfx("select_pop")
+			_select_creature_and_ensure_visible(cid)
+		)
+		row.add_child(btn)
+		_archive_list.add_child(row)
+
+
+func _run_smoke_test() -> void:
+	await get_tree().process_frame
+	# 1. Startzustand
+	assert(creatures.size() == 2, "Auftrag 1 braucht 2 Starttiere")
+	# 2. Null-Eltern-Edge-Case
+	parent_a_id = -1
+	parent_b_id = -1
+	_refresh_all_ui()
+	_on_breed_pressed()
+	assert(creatures.size() == 2, "Ohne Eltern darf nichts schlüpfen")
+	# 3. Alle 12 Aufträge, 3 Kapitel, Entdecker & Forscher
+	campaign.teacher_unlock_all = true
+	for order_item in campaign.orders:
+		_load_active_order(str(order_item["id"]))
+		_set_language_mode("entdecker")
+		_set_language_mode("forscher")
+		assert(creatures.size() >= 2, "Jeder Auftrag braucht mind. 2 Starttiere")
+	# 4. Performance-Schutz bei +20 Schnellzucht (42 Tiere -> max 15 auf Bühne)
+	_load_active_order("ord_02")
+	campaign.predictions_enabled = false
+	litter_size = 20
+	_on_breed_pressed()
+	_on_breed_pressed()
+	assert(creatures.size() == 42, "Nach 2x +20 müssen 42 Tiere existieren")
+	var vis_cnt := 0
+	for c in creatures:
+		if not bool(c.get("archived", false)):
+			vis_cnt += 1
+	assert(vis_cnt <= DioramaStage.MAX_VISIBLE_CREATURES, "Max. 15 aktive 3D-Kreaturen erlaubt")
+	# 5. Alle Modals & Freies Labor prüfen
+	_on_open_punnett()
+	_punnett_modal._auto_fill_all()
+	_punnett_modal._check_solution()
+	_punnett_modal.visible = false
+	selected_creature_id = int(creatures[-1]["id"])
+	_open_pedigree_for_selected()
+	_pedigree_modal.visible = false
+	_open_reflection_card()
+	_reflection_modal.visible = false
+	_set_game_mode("free_lab")
+	var before_fl := creatures.size()
+	_on_freelab_add_custom()
+	assert(creatures.size() == before_fl + 1, "Freies Labor muss eigenes Starttier anlegen")
+	# 6. Geheimnis-Diagnose Edge-Case (Auftrag 5: ohne Testkreuzung abgelehnt, mit Testkreuzung lösbar)
+	_load_active_order("ord_05")
+	_on_diagnose_trait(int(creatures[0]["id"]), "coat", false)
+	assert(GeneticsEngine.is_trait_hidden(creatures[0], "coat"), "Diagnose ohne Testkreuzung darf nicht enthüllen")
+	parent_a_id = int(creatures[0]["id"])
+	parent_b_id = int(creatures[1]["id"])
+	litter_size = 20
+	_on_breed_pressed()
+	_on_diagnose_trait(int(creatures[0]["id"]), "coat", false)
+	assert(not GeneticsEngine.is_trait_hidden(creatures[0], "coat"), "Korrekte Diagnose nach Testkreuzung muss enthüllen")
+	# Save sauber zurücksetzen
+	campaign.reset_all_progress()
+	print("SMOKE_TEST_OK: 12 Aufträge, 3 Kapitel, Archiv-Limit (%d/15), Punnett, Stammbaum, Reflexion, Freies Labor & Testkreuzung bestanden!" % vis_cnt)
+	get_tree().quit(0)

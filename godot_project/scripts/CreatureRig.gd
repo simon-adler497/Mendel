@@ -1,0 +1,205 @@
+class_name CreatureRig
+extends Node3D
+## Animiertes 3D-Plüsch-Monster im Diorama:
+## - Sanftes Atmen (Squash & Stretch), Ohren-Wackeln, Schwanz-Wedeln, freudiges Hüpfen
+## - Klickbare Area3D-Hitbox für Desktop & Touch
+## - Auswahl-Halo + Status-Badge (E1 / E2 / ?) auf socket_head_top
+
+var creature_id: int = -1
+var creature_data: Dictionary = {}
+
+var body_pivot: Node3D
+var ear_left: Node3D
+var ear_right: Node3D
+var tail_node: Node3D
+var head_top_socket: Node3D
+var fur_shader_mat: ShaderMaterial
+
+var _halo_mesh: MeshInstance3D
+var _status_label: Label3D
+var _phase: float = 0.0
+var _hop_timer: float = 0.0
+var _hop_duration: float = 0.42
+var _is_selected: bool = false
+var _parent_role: int = 0 # 0=keiner, 1=Elternteil 1, 2=Elternteil 2
+
+var target_position: Vector3 = Vector3.ZERO
+var target_yaw: float = 0.0
+var _has_target: bool = false
+
+
+func _ready() -> void:
+	_phase = randf() * TAU
+	_create_hitbox()
+
+
+func _create_hitbox() -> void:
+	var area := Area3D.new()
+	area.name = "PickArea"
+	area.input_ray_pickable = true
+	area.set_meta("creature_id", creature_id)
+	var col := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.36
+	shape.height = 0.92
+	col.shape = shape
+	col.position = Vector3(0.0, 0.46, 0.0)
+	area.add_child(col)
+	add_child(area)
+
+
+func setup_indicators() -> void:
+	# Sanfter Boden-Auswahlring
+	_halo_mesh = MeshInstance3D.new()
+	_halo_mesh.name = "SelectionHalo"
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.34
+	torus.outer_radius = 0.43
+	torus.rings = 18
+	torus.ring_segments = 8
+	_halo_mesh.mesh = torus
+	var hmat := StandardMaterial3D.new()
+	hmat.albedo_color = Color(0.98, 0.78, 0.20, 0.95)
+	hmat.emission_enabled = true
+	hmat.emission = Color(0.98, 0.78, 0.20, 1.0)
+	hmat.emission_energy_multiplier = 0.65
+	hmat.roughness = 0.5
+	_halo_mesh.material_override = hmat
+	_halo_mesh.position = Vector3(0.0, 0.03, 0.0)
+	_halo_mesh.visible = false
+	add_child(_halo_mesh)
+
+	# Schwebendes Status-Label über dem Kopf (auf socket_head_top)
+	_status_label = Label3D.new()
+	_status_label.name = "HeadStatusLabel"
+	_status_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_status_label.font_size = 44
+	_status_label.outline_size = 10
+	_status_label.outline_modulate = Color(0.12, 0.14, 0.18, 1.0)
+	_status_label.pixel_size = 0.0048
+	_status_label.no_depth_test = false
+	if head_top_socket != null:
+		_status_label.position = Vector3(0.0, 0.16, 0.0)
+		head_top_socket.add_child(_status_label)
+	else:
+		_status_label.position = Vector3(0.0, 1.00, 0.0)
+		add_child(_status_label)
+	refresh_status_badge()
+
+
+func set_creature_data(data: Dictionary) -> void:
+	creature_data = data
+	creature_id = int(data["id"])
+	var area := get_node_or_null("PickArea")
+	if area:
+		area.set_meta("creature_id", creature_id)
+	refresh_status_badge()
+
+
+func set_selected(selected: bool) -> void:
+	_is_selected = selected
+	if _halo_mesh:
+		_halo_mesh.visible = selected or _parent_role != 0
+		var mat := _halo_mesh.material_override as StandardMaterial3D
+		if mat:
+			if selected:
+				mat.albedo_color = Color(0.99, 0.80, 0.22, 1.0)
+				mat.emission = Color(0.99, 0.80, 0.22, 1.0)
+			elif _parent_role == 1:
+				mat.albedo_color = Color(0.22, 0.56, 0.92, 1.0)
+				mat.emission = Color(0.22, 0.56, 0.92, 1.0)
+			elif _parent_role == 2:
+				mat.albedo_color = Color(0.92, 0.54, 0.20, 1.0)
+				mat.emission = Color(0.92, 0.54, 0.20, 1.0)
+	if fur_shader_mat:
+		fur_shader_mat.set_shader_parameter("highlight_boost", 0.55 if selected else 0.0)
+
+
+func set_parent_role(role: int) -> void:
+	_parent_role = role
+	set_selected(_is_selected)
+	refresh_status_badge()
+
+
+func refresh_status_badge() -> void:
+	if _status_label == null:
+		return
+	var is_mystery := false
+	if creature_data.get("is_genotype_hidden", false):
+		var hidden: Array = creature_data.get("hidden_traits", [])
+		var diag: Dictionary = creature_data.get("diagnosed_traits", {})
+		for t in hidden:
+			if not bool(diag.get(t, false)):
+				is_mystery = true
+				break
+
+	if _parent_role == 1:
+		_status_label.text = "E1" + (" ?" if is_mystery else "")
+		_status_label.modulate = Color(0.32, 0.72, 1.0, 1.0)
+		_status_label.visible = true
+	elif _parent_role == 2:
+		_status_label.text = "E2" + (" ?" if is_mystery else "")
+		_status_label.modulate = Color(1.0, 0.68, 0.30, 1.0)
+		_status_label.visible = true
+	elif is_mystery:
+		_status_label.text = "?"
+		_status_label.modulate = Color(1.0, 0.84, 0.25, 1.0)
+		_status_label.visible = true
+	else:
+		_status_label.visible = false
+
+
+func set_stage_target(pos: Vector3, yaw: float, immediate: bool = false) -> void:
+	target_position = pos
+	target_yaw = yaw
+	_has_target = true
+	if immediate:
+		position = pos
+		rotation.y = yaw
+
+
+func play_hop(strength: float = 1.0) -> void:
+	_hop_timer = _hop_duration * clampf(strength, 0.7, 1.3)
+
+
+func _process(delta: float) -> void:
+	_phase += delta * 2.4
+
+	# Sanfte Bewegung zum Zielplatz
+	if _has_target:
+		position = position.lerp(target_position, minf(1.0, delta * 7.0))
+		rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * 7.0))
+
+	# Weiches Atmen (Squash & Stretch) + Hüpf-Bogen
+	var breath := sin(_phase)
+	var sx := 1.0 + breath * 0.028
+	var sy := 1.0 - breath * 0.032
+	var hop_y := 0.0
+
+	if _hop_timer > 0.0:
+		_hop_timer = maxf(0.0, _hop_timer - delta)
+		var u := 1.0 - (_hop_timer / _hop_duration)
+		hop_y = sin(u * PI) * 0.34
+		var stretch := sin(u * PI) * 0.12
+		sy += stretch
+		sx -= stretch * 0.45
+
+	if body_pivot:
+		body_pivot.scale = Vector3(sx, sy, sx)
+		body_pivot.position.y = hop_y
+
+	# Sanftes Ohren-Wackeln (ear_left & ear_right)
+	var ear_wiggle := sin(_phase * 1.45 + 0.5) * 0.075
+	if ear_left:
+		ear_left.rotation.z = ear_wiggle
+	if ear_right:
+		ear_right.rotation.z = -ear_wiggle
+
+	# Sanftes Schwanz-Wedeln
+	if tail_node:
+		tail_node.rotation.y = sin(_phase * 2.2) * 0.22
+		tail_node.rotation.x = sin(_phase * 1.1) * 0.06
+
+	# Leichtes Schweben des Status-Labels
+	if _status_label and _status_label.visible:
+		_status_label.position.y = 0.16 + sin(_phase * 1.6) * 0.03
