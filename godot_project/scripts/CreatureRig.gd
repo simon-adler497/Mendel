@@ -31,6 +31,8 @@ var _blink_timer: Timer
 var _wave_timer: Timer
 var _is_waving: bool = false
 var _right_arm_rest_rot: Vector3 = Vector3.ZERO
+var _left_eye_base_scale: Vector3 = Vector3.ONE
+var _right_eye_base_scale: Vector3 = Vector3.ONE
 
 var target_position: Vector3 = Vector3.ZERO
 var target_yaw: float = 0.0
@@ -42,48 +44,53 @@ func _ready() -> void:
 	_create_hitbox()
 	if right_arm != null:
 		_right_arm_rest_rot = right_arm.rotation
+	if left_eye != null:
+		_left_eye_base_scale = left_eye.scale
+	if right_eye != null:
+		_right_eye_base_scale = right_eye.scale
 	_setup_idle_timers()
 
 
 func _setup_idle_timers() -> void:
-	# Zufälliger Blinzel-Timer (2.5 bis 5.5 s, versetzt pro Kreatur)
+	# Zufälliger Blinzel-Timer (3.0 bis 6.5 s, versetzter Start pro Kreatur)
 	_blink_timer = Timer.new()
 	_blink_timer.one_shot = true
 	_blink_timer.timeout.connect(_on_blink_timeout)
 	add_child(_blink_timer)
-	_blink_timer.start(randf_range(1.2, 4.8))
+	_blink_timer.start(randf_range(1.0, 5.0))
 
-	# Zufälliger Winke-Timer (8 bis 16 s, zeitversetzt pro Monster)
+	# Zufälliger Winke-Timer (ruhig & selten: 20 bis 45 s, stark versetzter Start)
 	_wave_timer = Timer.new()
 	_wave_timer.one_shot = true
 	_wave_timer.timeout.connect(_on_wave_timeout)
 	add_child(_wave_timer)
-	_wave_timer.start(randf_range(3.5, 14.5))
+	_wave_timer.start(randf_range(6.0, 32.0))
+
+
+func _append_single_blink(tw: Tween) -> void:
+	# Sequenzieller Standard-Tween mit .parallel() nur für das jeweils zweite Auge:
+	# 0.08s schließen -> 0.03s halten -> 0.09s öffnen
+	tw.tween_property(left_eye, "scale:y", _left_eye_base_scale.y * 0.08, 0.08)
+	tw.parallel().tween_property(right_eye, "scale:y", _right_eye_base_scale.y * 0.08, 0.08)
+	tw.tween_interval(0.03)
+	tw.tween_property(left_eye, "scale:y", _left_eye_base_scale.y, 0.09)
+	tw.parallel().tween_property(right_eye, "scale:y", _right_eye_base_scale.y, 0.09)
 
 
 func _on_blink_timeout() -> void:
 	if left_eye != null and right_eye != null and is_inside_tree():
 		var tw := create_tween()
-		# Erstes Blinzeln (0.06s zu -> 0.06s auf)
-		tw.set_parallel(true)
-		tw.tween_property(left_eye, "scale:y", 0.08, 0.06)
-		tw.tween_property(right_eye, "scale:y", 0.08, 0.06)
-		tw.chain().set_parallel(true)
-		tw.tween_property(left_eye, "scale:y", 1.0, 0.06)
-		tw.tween_property(right_eye, "scale:y", 1.0, 0.06)
+		tw.set_trans(Tween.TRANS_SINE)
+		tw.set_ease(Tween.EASE_IN_OUT)
+		_append_single_blink(tw)
 
 		# 20 % Chance auf kurzes Doppel-Blinzeln
 		if randf() < 0.20:
-			tw.chain().tween_interval(0.08)
-			tw.chain().set_parallel(true)
-			tw.tween_property(left_eye, "scale:y", 0.08, 0.06)
-			tw.tween_property(right_eye, "scale:y", 0.08, 0.06)
-			tw.chain().set_parallel(true)
-			tw.tween_property(left_eye, "scale:y", 1.0, 0.06)
-			tw.tween_property(right_eye, "scale:y", 1.0, 0.06)
+			tw.tween_interval(0.08)
+			_append_single_blink(tw)
 
 	if _blink_timer != null:
-		_blink_timer.start(randf_range(2.5, 5.5))
+		_blink_timer.start(randf_range(3.0, 6.5))
 
 
 func _on_wave_timeout() -> void:
@@ -99,25 +106,21 @@ func _on_wave_timeout() -> void:
 		tw.set_trans(Tween.TRANS_SINE)
 		tw.set_ease(Tween.EASE_IN_OUT)
 		# Arm nach oben in Winke-Position heben
-		tw.set_parallel(true)
 		tw.tween_property(right_arm, "rotation:z", wave_up_z, 0.26)
-		tw.tween_property(right_arm, "rotation:x", wave_fwd_x, 0.26)
-		tw.set_parallel(false)
+		tw.parallel().tween_property(right_arm, "rotation:x", wave_fwd_x, 0.26)
 		# 2-3 schnelle kleine Hin-und-Her-Drehungen (±20°)
 		for _i in range(cycles):
 			tw.tween_property(right_arm, "rotation:z", wave_up_z + swing, 0.13)
 			tw.tween_property(right_arm, "rotation:z", wave_up_z - swing, 0.13)
 		# Arm wieder sanft in die Ausgangsrotation absenken
-		tw.set_parallel(true)
 		tw.tween_property(right_arm, "rotation:z", base_rot.z, 0.28)
-		tw.tween_property(right_arm, "rotation:x", base_rot.x, 0.28)
-		tw.set_parallel(false)
+		tw.parallel().tween_property(right_arm, "rotation:x", base_rot.x, 0.28)
 		tw.tween_callback(func() -> void:
 			_is_waving = false
 		)
 
 	if _wave_timer != null:
-		_wave_timer.start(randf_range(8.0, 16.0))
+		_wave_timer.start(randf_range(20.0, 45.0))
 
 
 func _create_hitbox() -> void:

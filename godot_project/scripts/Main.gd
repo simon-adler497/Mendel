@@ -2296,6 +2296,15 @@ func _run_smoke_test() -> void:
 	assert(sample_rig.left_eye != null and sample_rig.right_eye != null, "LeftEye & RightEye müssen existieren")
 	assert(sample_rig.left_arm != null and sample_rig.right_arm != null, "LeftArm & RightArm müssen existieren")
 	sample_rig._on_blink_timeout()
+	var min_eye_y := 1.0
+	var t_start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t_start < 180:
+		await get_tree().process_frame
+		min_eye_y = minf(min_eye_y, sample_rig.left_eye.scale.y)
+	print("BLINK_MIN_SCALE_Y=%.3f (left=%s, right=%s)" % [min_eye_y, str(sample_rig.left_eye.name), str(sample_rig.right_eye.name)])
+	assert(min_eye_y < 0.60, "Augen müssen beim Blinzeln sichtbar schließen (min=%.2f)" % min_eye_y)
+	await get_tree().create_timer(0.30).timeout
+	assert(sample_rig.left_eye.scale.y > 0.90, "Augen müssen sich nach dem Blinzeln wieder öffnen (ist %.2f)" % sample_rig.left_eye.scale.y)
 	sample_rig._on_wave_timeout()
 	# 2. Null-Eltern-Edge-Case
 	parent_a_id = -1
