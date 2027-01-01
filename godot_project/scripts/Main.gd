@@ -1001,6 +1001,7 @@ func _build_settings_overlay() -> void:
 			campaign.save_state()
 			_refresh_header()
 			_refresh_left_panel()
+			_refresh_breeding_deck()
 	)
 	v.add_child(_chk_teacher_unlock)
 
@@ -1274,7 +1275,6 @@ func _on_creature_selected(cid: int) -> void:
 	AudioMgr.play_sfx("select_pop")
 	selected_creature_id = cid
 	stage.trigger_creature_hop(cid)
-	_switch_right_tab("tier")
 	_sync_stage()
 	_refresh_profile()
 	_refresh_archive_list()
@@ -1856,7 +1856,8 @@ func _submit_teacher_password() -> void:
 		_teacher_pw_status.text = ""
 		_refresh_header()
 		_refresh_left_panel()
-		_show_toast("Alle Kapitel wurden freigeschaltet!")
+		_refresh_breeding_deck()
+		_show_toast("Alle Kapitel & Züchten wurden freigeschaltet!")
 	else:
 		AudioMgr.play_sfx("ui_click")
 		_teacher_pw_status.text = "Falsches Passwort!"
@@ -2422,11 +2423,20 @@ func _run_smoke_test() -> void:
 	_teacher_pw_edit.text = "EAGLE"
 	_submit_teacher_password()
 	assert(campaign.teacher_unlock_all, "Passwort EAGLE muss alle Kapitel freischalten")
-	# 4. Pflicht-Quadrat, Button-Hierarchie & +20-Regel prüfen
+	_load_active_order("ord_02")
+	_refresh_all_ui()
+	assert(not _btn_breed.disabled, "Mit Lehrkraft-Freischaltung muss Züchten überall sofort aktiv sein")
+	# 4. Pflicht-Quadrat, Button-Hierarchie & +20-Regel prüfen (Schülermodus)
+	campaign.teacher_unlock_all = false
 	_load_active_order("ord_02")
 	_refresh_all_ui()
 	assert(not (_litter_btns[20] as Button).visible, "+20 Schnell muss in Auftrag 2 ausgeblendet sein")
 	assert(_btn_breed.disabled, "Züchten muss vor gelöstem Pflicht-Quadrat deaktiviert sein")
+	# Statistik-Tab darf bei Klick auf Kreatur nicht auf Tier zurückspringen
+	_switch_right_tab("stats")
+	_on_creature_selected(parent_b_id)
+	assert(_active_right_tab == "stats", "Klick auf Kreatur darf aktiven Statistik-Tab nicht verlassen")
+	_switch_right_tab("tier")
 	_on_open_punnett()
 	_punnett_modal._auto_fill_all()
 	_punnett_modal.visible = false

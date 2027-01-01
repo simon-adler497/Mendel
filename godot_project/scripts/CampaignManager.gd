@@ -143,7 +143,7 @@ func get_text(dict: Dictionary, base_key: String) -> String:
 
 
 func is_punnett_required_for_active_order() -> bool:
-	if game_mode != "campaign":
+	if teacher_unlock_all or game_mode != "campaign":
 		return false
 	var order_item := get_order(active_order_id)
 	return bool(order_item.get("punnett_required", false))
