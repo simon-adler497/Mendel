@@ -308,7 +308,7 @@ func _rebuild_all_grids() -> void:
 
 	var geno_a := GeneticsEngine.format_creature_genotype(_parent_a, _trait_keys)
 	var geno_b := GeneticsEngine.format_creature_genotype(_parent_b, _trait_keys)
-	_subtitle_lbl.text = "Eltern: E1 %s (%s)  x  E2 %s (%s) — Schritt 1: Keimzellen am Rand setzen, Schritt 2: Innenfelder kombinieren!" % [
+	_subtitle_lbl.text = "Eltern: E1 %s (%s)  x  E2 %s (%s) — Ziehe die Allel-Chips per Drag & Drop in die Felder (oder tippe sie an)!" % [
 		str(_parent_a["name"]), geno_a, str(_parent_b["name"]), geno_b
 	]
 
@@ -391,9 +391,10 @@ func _build_single_subgrid(g_idx: int, eff_a: Dictionary, eff_b: Dictionary, tli
 	corner.add_child(clbl)
 	gc.add_child(corner)
 
-	# Spaltenköpfe (E2)
+	# Spaltenköpfe (E2) – Drop-Target!
 	for c in range(n_cols):
-		var b := Button.new()
+		var b := PunnettDropButton.new()
+		b.setup_drop(self, g_idx, "col", -1, c)
 		b.custom_minimum_size = hdr_sz
 		b.text = "E2: ?"
 		b.add_theme_font_size_override("font_size", 12)
@@ -405,9 +406,10 @@ func _build_single_subgrid(g_idx: int, eff_a: Dictionary, eff_b: Dictionary, tli
 		sg["col_btns"].append(b)
 		gc.add_child(b)
 
-	# Zeilen (E1 + Innenfelder)
+	# Zeilen (E1 + Innenfelder) – Drop-Targets!
 	for r in range(n_rows):
-		var rb := Button.new()
+		var rb := PunnettDropButton.new()
+		rb.setup_drop(self, g_idx, "row", r, -1)
 		rb.custom_minimum_size = Vector2(hdr_sz.x, cell_sz.y)
 		rb.text = "E1: ?"
 		rb.add_theme_font_size_override("font_size", 12)
@@ -421,7 +423,8 @@ func _build_single_subgrid(g_idx: int, eff_a: Dictionary, eff_b: Dictionary, tli
 
 		for c in range(n_cols):
 			var key := "%d_%d" % [r, c]
-			var cb := Button.new()
+			var cb := PunnettDropButton.new()
+			cb.setup_drop(self, g_idx, "cell", rr, c)
 			cb.custom_minimum_size = cell_sz
 			cb.text = "?"
 			cb.add_theme_font_size_override("font_size", 11 if compact else 13)
@@ -493,13 +496,13 @@ func _rebuild_chip_bar() -> void:
 	if kind == "row" or kind == "col":
 		var who := "E1 (%s)" % str(_parent_a["name"]) if kind == "row" else "E2 (%s)" % str(_parent_b["name"])
 		var geno_s := GeneticsEngine.format_creature_genotype(sg["eff_a"] if kind == "row" else sg["eff_b"], tlist)
-		_chip_prompt_lbl.text = "Schritt 1 (Keimzelle): Welche Erbanlage gibt %s [%s] weiter?" % [who, geno_s]
+		_chip_prompt_lbl.text = "Schritt 1 (Keimzelle): Ziehe oder tippe die passende Erbanlage von %s [%s]:" % [who, geno_s]
 
 		var chip_opts := _all_possible_gamete_chips(tlist)
 		for chip_txt in chip_opts:
-			var b := Button.new()
-			b.text = chip_txt
-			b.custom_minimum_size = Vector2(74, 40)
+			var b := DraggableAlleleChip.new()
+			b.setup_chip("header", chip_txt, UITheme.ACCENT_BLUE if kind == "row" else UITheme.ACCENT_ORANGE)
+			b.custom_minimum_size = Vector2(78, 40)
 			b.add_theme_font_size_override("font_size", 14)
 			UITheme.style_primary_button(b, UITheme.ACCENT_BLUE if kind == "row" else UITheme.ACCENT_ORANGE)
 			var chosen: String = chip_txt
@@ -518,12 +521,12 @@ func _rebuild_chip_bar() -> void:
 			_chip_bar.add_child(fix_btn)
 			return
 
-		_chip_prompt_lbl.text = "Schritt 2 (Kombinieren): Was ergibt  E1 [%s]  +  E2 [%s] ?" % [rval, cval]
+		_chip_prompt_lbl.text = "Schritt 2 (Kombinieren): Ziehe oder tippe die passende Kombination für  E1 [%s] + E2 [%s]:" % [rval, cval]
 		var combo_opts := _all_possible_cell_chips(sg, tlist)
 		for combo_txt in combo_opts:
-			var b := Button.new()
-			b.text = combo_txt
-			b.custom_minimum_size = Vector2(88, 40)
+			var b := DraggableAlleleChip.new()
+			b.setup_chip("cell", combo_txt, UITheme.ACCENT_BLUE)
+			b.custom_minimum_size = Vector2(90, 40)
 			b.add_theme_font_size_override("font_size", 13)
 			var chosen: String = combo_txt
 			b.pressed.connect(func() -> void: _try_place_cell_chip(g_idx, r, c, chosen))
@@ -832,3 +835,73 @@ func _format_pheno_key(pkey: String, tlist: Array) -> String:
 		elif tk == "tail":
 			out.append("Buschig" if val == "bushy" else "Glatt")
 	return " + ".join(out)
+
+
+func handle_drop_on_slot(g_idx: int, kind: String, r: int, c: int, data: Variant) -> void:
+	if not (data is Dictionary):
+		return
+	var d: Dictionary = data
+	var chip_kind: String = str(d.get("kind", ""))
+	var chip_txt: String = str(d.get("text", ""))
+	if kind == "row" or kind == "col":
+		if chip_kind == "header":
+			_try_place_header_chip(g_idx, kind, r, c, chip_txt)
+	elif kind == "cell":
+		if chip_kind == "cell":
+			var sg: Dictionary = _subgrids[g_idx]
+			if str(sg["row_values"][r]) == "" or str(sg["col_values"][c]) == "":
+				AudioMgr.play_sfx("ui_click")
+				_feedback_lbl.text = "Ziehe zuerst die beiden Rand-Keimzellen für E1 und E2 in diese Zeile/Spalte!"
+				_feedback_lbl.add_theme_color_override("font_color", UITheme.ACCENT_ORANGE)
+				return
+			_try_place_cell_chip(g_idx, r, c, chip_txt)
+
+
+class DraggableAlleleChip extends Button:
+	var chip_kind: String = "cell"
+	var chip_text: String = ""
+	var chip_color: Color = UITheme.ACCENT_BLUE
+
+	func setup_chip(kind: String, txt: String, col: Color) -> void:
+		chip_kind = kind
+		chip_text = txt
+		chip_color = col
+		text = txt
+
+	func _get_drag_data(_at_position: Vector2) -> Variant:
+		var prev := PanelContainer.new()
+		prev.add_theme_stylebox_override("panel", UITheme.make_box(chip_color, chip_color.darkened(0.25), 10, 2, 14, 8))
+		var lbl := Label.new()
+		lbl.text = chip_text
+		lbl.add_theme_font_size_override("font_size", 15)
+		lbl.add_theme_color_override("font_color", Color(1, 1, 1, 1))
+		prev.add_child(lbl)
+		set_drag_preview(prev)
+		return {"kind": chip_kind, "text": chip_text}
+
+
+class PunnettDropButton extends Button:
+	var _owner_modal: PunnettModal
+	var _g_idx: int = 0
+	var _kind: String = "cell"
+	var _r: int = -1
+	var _c: int = -1
+
+	func setup_drop(modal: PunnettModal, g_idx: int, kind: String, r: int, c: int) -> void:
+		_owner_modal = modal
+		_g_idx = g_idx
+		_kind = kind
+		_r = r
+		_c = c
+
+	func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+		if not (data is Dictionary):
+			return false
+		var ck: String = str((data as Dictionary).get("kind", ""))
+		if _kind == "row" or _kind == "col":
+			return ck == "header"
+		return ck == "cell"
+
+	func _drop_data(_at_position: Vector2, data: Variant) -> void:
+		if _owner_modal != null:
+			_owner_modal.handle_drop_on_slot(_g_idx, _kind, _r, _c, data)

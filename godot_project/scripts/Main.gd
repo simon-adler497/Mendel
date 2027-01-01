@@ -53,13 +53,11 @@ var _tutorial_overlay: TutorialOverlay
 var _order_selector_box: HBoxContainer
 var _campaign_card: VBoxContainer
 var _freelab_card: VBoxContainer
-var _customer_avatar: CustomerAvatar
-var _customer_name_lbl: Label
 var _order_title_lbl: Label
-var _order_story_lbl: Label
-var _order_goal_lbl: Label
-var _order_checklist_lbl: RichTextLabel
-var _order_progress_lbl: Label
+var _step1_card: PanelContainer
+var _step1_lbl: Label
+var _step2_card: PanelContainer
+var _step2_lbl: Label
 var _order_hint_lbl: Label
 var _allele_legend_lbl: Label
 
@@ -93,6 +91,9 @@ var _slot_b_swatch: Control
 var _litter_btns: Dictionary = {}
 var _btn_punnett: Button
 var _btn_breed: Button
+var _breed_lock_icon: UITheme.VectorIconControl
+var _pulse_punnett: bool = false
+var _pulse_time: float = 0.0
 
 # Toast & Overlays
 var _toast_panel: PanelContainer
@@ -143,6 +144,12 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and _toast_panel:
 			_toast_panel.visible = false
+	if _pulse_punnett and _btn_punnett != null and not _btn_punnett.disabled:
+		_pulse_time += delta * 3.2
+		var p := 0.5 + 0.5 * sin(_pulse_time)
+		_btn_punnett.modulate = Color(1.0 + p * 0.14, 1.0 + p * 0.14, 1.0 + p * 0.08, 1.0)
+	elif _btn_punnett != null:
+		_btn_punnett.modulate = Color(1, 1, 1, 1)
 
 
 # ==============================================================================
@@ -178,15 +185,17 @@ func _build_ui() -> void:
 
 	var left_pad := MarginContainer.new()
 	left_pad.add_theme_constant_override("margin_left", 6)
+	left_pad.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	left_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_left_sidebar_host = HBoxContainer.new()
 	(_left_sidebar_host as HBoxContainer).add_theme_constant_override("separation", 3)
+	_left_sidebar_host.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_left_sidebar_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_left_panel = _build_left_panel()
 	_left_sidebar_host.add_child(_left_panel)
 
 	var l_tog_wrap := VBoxContainer.new()
-	l_tog_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	l_tog_wrap.alignment = BoxContainer.ALIGNMENT_BEGIN
 	l_tog_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l_tog := Button.new()
 	l_tog.custom_minimum_size = Vector2(26, 56)
@@ -270,13 +279,15 @@ func _build_ui() -> void:
 
 	var right_pad := MarginContainer.new()
 	right_pad.add_theme_constant_override("margin_right", 6)
+	right_pad.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	right_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_right_sidebar_host = HBoxContainer.new()
 	(_right_sidebar_host as HBoxContainer).add_theme_constant_override("separation", 3)
+	_right_sidebar_host.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_right_sidebar_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var r_tog_wrap := VBoxContainer.new()
-	r_tog_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	r_tog_wrap.alignment = BoxContainer.ALIGNMENT_BEGIN
 	r_tog_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var r_tog := Button.new()
 	r_tog.custom_minimum_size = Vector2(26, 56)
@@ -439,26 +450,22 @@ func _build_header_bar() -> Control:
 
 func _build_left_panel() -> Control:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(276, 0)
-	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
+	panel.custom_minimum_size = Vector2(272, 0)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 
 	var vbox := VBoxContainer.new()
 	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_theme_constant_override("separation", 8)
-	scroll.add_child(vbox)
+	panel.add_child(vbox)
 
-	# KAMPAGNEN-KARTE
+	# KAMPAGNEN-KARTE (radikal entschlackt: nur Nummer-Leiste, knapper Titel, 2 Checklisten-Karten)
 	_campaign_card = VBoxContainer.new()
 	_campaign_card.add_theme_constant_override("separation", 8)
 	vbox.add_child(_campaign_card)
 
 	var ord_hdr := Label.new()
 	ord_hdr.text = "Aufträge im Kapitel"
-	ord_hdr.add_theme_font_size_override("font_size", 13)
+	ord_hdr.add_theme_font_size_override("font_size", 12)
 	ord_hdr.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
 	_campaign_card.add_child(ord_hdr)
 
@@ -466,59 +473,27 @@ func _build_left_panel() -> Control:
 	_order_selector_box.add_theme_constant_override("separation", 4)
 	_campaign_card.add_child(_order_selector_box)
 
-	# Kunden-Zeile mit 2D-Avatar
-	var cust_row := HBoxContainer.new()
-	cust_row.add_theme_constant_override("separation", 10)
-	_campaign_card.add_child(cust_row)
-
-	_customer_avatar = CustomerAvatar.new()
-	_customer_avatar.custom_minimum_size = Vector2(54, 54)
-	cust_row.add_child(_customer_avatar)
-
-	var cust_col := VBoxContainer.new()
-	cust_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cust_row.add_child(cust_col)
-
-	_customer_name_lbl = Label.new()
-	_customer_name_lbl.add_theme_font_size_override("font_size", 12)
-	_customer_name_lbl.add_theme_color_override("font_color", UITheme.ACCENT_BLUE)
-	_customer_name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cust_col.add_child(_customer_name_lbl)
-
 	_order_title_lbl = Label.new()
 	_order_title_lbl.add_theme_font_size_override("font_size", 15)
+	_order_title_lbl.add_theme_color_override("font_color", UITheme.TEXT_DARK)
 	_order_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cust_col.add_child(_order_title_lbl)
+	_campaign_card.add_child(_order_title_lbl)
 
-	_order_story_lbl = Label.new()
-	_order_story_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_order_story_lbl.add_theme_font_size_override("font_size", 13)
-	_campaign_card.add_child(_order_story_lbl)
+	# Checklisten-Karte 1: Kreuzungsquadrat
+	_step1_card = PanelContainer.new()
+	_step1_lbl = Label.new()
+	_step1_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_step1_lbl.add_theme_font_size_override("font_size", 13)
+	_step1_card.add_child(_step1_lbl)
+	_campaign_card.add_child(_step1_card)
 
-	var goal_box := PanelContainer.new()
-	goal_box.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.91, 0.96, 1.0), UITheme.ACCENT_BLUE, 10, 1, 10, 8))
-	_campaign_card.add_child(goal_box)
-
-	var gv := VBoxContainer.new()
-	gv.add_theme_constant_override("separation", 4)
-	goal_box.add_child(gv)
-
-	_order_goal_lbl = Label.new()
-	_order_goal_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_order_goal_lbl.add_theme_font_size_override("font_size", 13)
-	gv.add_child(_order_goal_lbl)
-
-	_order_checklist_lbl = RichTextLabel.new()
-	_order_checklist_lbl.bbcode_enabled = true
-	_order_checklist_lbl.fit_content = true
-	_order_checklist_lbl.add_theme_font_size_override("normal_font_size", 12)
-	gv.add_child(_order_checklist_lbl)
-
-	_order_progress_lbl = Label.new()
-	_order_progress_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_order_progress_lbl.add_theme_font_size_override("font_size", 12)
-	_order_progress_lbl.add_theme_color_override("font_color", UITheme.ACCENT_GREEN)
-	gv.add_child(_order_progress_lbl)
+	# Checklisten-Karte 2: Zuchtziel / Nachweis
+	_step2_card = PanelContainer.new()
+	_step2_lbl = Label.new()
+	_step2_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_step2_lbl.add_theme_font_size_override("font_size", 13)
+	_step2_card.add_child(_step2_lbl)
+	_campaign_card.add_child(_step2_card)
 
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 6)
@@ -527,14 +502,14 @@ func _build_left_panel() -> Control:
 	var hint_btn := Button.new()
 	hint_btn.text = "Tipp"
 	hint_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint_btn.custom_minimum_size = Vector2(0, 36)
+	hint_btn.custom_minimum_size = Vector2(0, 34)
 	hint_btn.pressed.connect(_on_show_hint)
 	btn_row.add_child(hint_btn)
 
 	var restart_btn := Button.new()
-	restart_btn.text = "Neu starten"
+	restart_btn.text = "Neu"
 	restart_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	restart_btn.custom_minimum_size = Vector2(0, 36)
+	restart_btn.custom_minimum_size = Vector2(0, 34)
 	restart_btn.pressed.connect(func() -> void:
 		AudioMgr.play_sfx("ui_click")
 		_load_active_order(campaign.active_order_id)
@@ -624,7 +599,7 @@ func _build_left_panel() -> Control:
 func _build_right_panel() -> Control:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(284, 0)
-	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 
 	var root_v := VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 8)
@@ -649,15 +624,10 @@ func _build_right_panel() -> Control:
 		_right_tab_btns[tkey] = tb
 		tab_bar.add_child(tb)
 
-	# Scrollbarer Bereich für den jeweils aktiven Tab
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_v.add_child(scroll)
-
+	# Kompakter Container (height: auto – scrollt nur in der Gehege-Liste bei vielen Tieren!)
 	var views_stack := VBoxContainer.new()
 	views_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(views_stack)
+	root_v.add_child(views_stack)
 
 	# --- TAB 1: TIER (Steckbrief & Diagnose) ---
 	var tier_v := VBoxContainer.new()
@@ -775,9 +745,15 @@ func _build_right_panel() -> Control:
 	_archive_count_lbl.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
 	gehege_v.add_child(_archive_count_lbl)
 
+	var arch_scroll := ScrollContainer.new()
+	arch_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	arch_scroll.custom_minimum_size = Vector2(0, 220)
+	gehege_v.add_child(arch_scroll)
+
 	_archive_list = VBoxContainer.new()
+	_archive_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_archive_list.add_theme_constant_override("separation", 4)
-	gehege_v.add_child(_archive_list)
+	arch_scroll.add_child(_archive_list)
 
 	_switch_right_tab("tier")
 	return panel
@@ -836,10 +812,14 @@ func _build_breeding_deck() -> Control:
 	_btn_punnett.pressed.connect(_on_open_punnett)
 	h.add_child(_btn_punnett)
 
-	# Züchten!-Button
+	# Züchten!-Button (inkl. Vektor-Schloss-Icon wenn Pflicht-Quadrat noch offen)
 	_btn_breed = Button.new()
 	_btn_breed.text = "Züchten!"
 	_btn_breed.custom_minimum_size = Vector2(142, 44)
+	_breed_lock_icon = UITheme.make_vector_icon("lock", Color(0.48, 0.54, 0.60, 0.90), Vector2(15, 15))
+	_breed_lock_icon.position = Vector2(14, 14)
+	_breed_lock_icon.visible = false
+	_btn_breed.add_child(_breed_lock_icon)
 	UITheme.style_primary_button(_btn_breed, UITheme.ACCENT_GREEN)
 	_btn_breed.pressed.connect(_on_breed_pressed)
 	h.add_child(_btn_breed)
@@ -1912,27 +1892,62 @@ func _refresh_left_panel() -> void:
 		_order_selector_box.add_child(b)
 
 	var order_item := campaign.get_order(campaign.active_order_id)
-	var cust_id := str(order_item.get("customer", "pluesch_museum"))
-	var cust: Dictionary = campaign.customers.get(cust_id, {})
-	_customer_avatar.set_customer(cust)
-	_customer_name_lbl.text = "%s · %s" % [str(cust.get("name", "")), str(cust.get("place", ""))]
 	_order_title_lbl.text = campaign.get_text(order_item, "title")
-	_order_story_lbl.text = campaign.get_text(order_item, "story")
-	_order_goal_lbl.text = "Ziel: " + campaign.get_text(order_item, "goal")
 
 	var eval := campaign.evaluate_order_goal(campaign.active_order_id, creatures)
-	var earned := int(campaign.order_stars.get(campaign.active_order_id, 0))
-	var star_tag := ("  (%d/3 Sterne)" % earned) if earned > 0 else ""
-	_order_progress_lbl.text = str(eval["progress_text"]) + star_tag
-
-	# 2-Schritt-Checkliste (Erst planen, dann züchten!)
 	var req_p := campaign.is_punnett_required_for_active_order()
 	var s1_done := campaign.current_order_used_punnett
 	var s2_done := bool(eval["completed"])
-	var s1_tag := "(Pflicht)" if req_p else "(Bonus +1 Stern)"
-	var s1_mark := "[color=#2F9E68][b][OK][/b][/color]" if s1_done else ("[color=#D97706][b][ ][/b][/color]" if req_p else "[color=#64748B][ ][/color]")
-	var s2_mark := "[color=#2F9E68][b][OK][/b][/color]" if s2_done else "[color=#64748B][ ][/color]"
-	_order_checklist_lbl.text = "%s Schritt 1: Kreuzungsquadrat %s\n%s Schritt 2: Ziel im Gehege nachweisen" % [s1_mark, s1_tag, s2_mark]
+
+	# Karte 1: Kreuzungsquadrat (aktiv hervorgehoben bis erledigt, dann grün abgehakt)
+	if s1_done:
+		_step1_card.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.90, 0.98, 0.92), UITheme.ACCENT_GREEN, 10, 2, 10, 8))
+		_step1_lbl.add_theme_color_override("font_color", UITheme.ACCENT_GREEN.darkened(0.20))
+		_step1_lbl.text = "[OK] 1. Kreuzungsquadrat gelöst"
+	elif req_p:
+		_step1_card.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.90, 0.95, 1.0), UITheme.ACCENT_BLUE, 10, 2, 10, 8))
+		_step1_lbl.add_theme_color_override("font_color", UITheme.TEXT_DARK)
+		_step1_lbl.text = "1. Kreuzungsquadrat ausfüllen"
+	else:
+		_step1_card.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.96, 0.97, 0.98), UITheme.BORDER_SOFT, 10, 1, 10, 8))
+		_step1_lbl.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
+		_step1_lbl.text = "1. Kreuzungsquadrat (Bonus +1 Stern)"
+
+	# Karte 2: Zuchtziel (ausgegraut solange Pflicht-Schritt 1 offen; danach aktiv hervorgehoben; grün wenn erledigt)
+	var short_step2 := _build_short_step2_text(order_item, eval)
+	if s2_done:
+		_step2_card.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.90, 0.98, 0.92), UITheme.ACCENT_GREEN, 10, 2, 10, 8))
+		_step2_lbl.add_theme_color_override("font_color", UITheme.ACCENT_GREEN.darkened(0.20))
+		_step2_lbl.text = "[OK] 2. " + short_step2
+	elif req_p and not s1_done:
+		_step2_card.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.94, 0.95, 0.96, 0.75), Color(0.82, 0.85, 0.88), 10, 1, 10, 8))
+		_step2_lbl.add_theme_color_override("font_color", Color(0.54, 0.59, 0.65, 1.0))
+		_step2_lbl.text = "2. " + short_step2
+	else:
+		_step2_card.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.90, 0.95, 1.0), UITheme.ACCENT_BLUE, 10, 2, 10, 8))
+		_step2_lbl.add_theme_color_override("font_color", UITheme.TEXT_DARK)
+		_step2_lbl.text = "2. " + short_step2
+
+
+func _build_short_step2_text(order_item: Dictionary, eval: Dictionary) -> String:
+	var prog := str(eval.get("progress_text", "")).replace("Fortschritt: ", "")
+	var goal: Dictionary = order_item.get("goal", {})
+	var gtype := str(goal.get("type", ""))
+	if gtype == "count_generation_match":
+		var mc := int(goal.get("min_count", 4))
+		return "Mind. %d Nachkommen züchten (%s)" % [mc, prog.replace(" passende Nachkommen", "")]
+	elif gtype == "breed_phenotype":
+		var req_p: Dictionary = goal.get("required_phenotype", {})
+		var parts: Array[String] = []
+		if req_p.has("coat"): parts.append(GeneticsEngine.coat_short_label(str(req_p["coat"])))
+		if req_p.has("ears"): parts.append("spitzohrig" if str(req_p["ears"]) == "pointy" else "rundohrig")
+		if req_p.has("tail"): parts.append("buschig" if str(req_p["tail"]) == "bushy" else "glatter Schwanz")
+		return "Züchte: %s (%s)" % [" + ".join(parts), prog.replace(" Wunsch-Plüschi gezüchtet", "")]
+	elif gtype == "all_coat_phenotypes":
+		return "Alle 3 Farben nachweisen\n" + prog.replace("Nachgewiesen: ", "")
+	elif gtype == "diagnose_mystery":
+		return "Testkreuzung & Diagnose im Steckbrief\n" + prog.replace(" (Steckbrief öffnen)", "")
+	return prog
 
 
 func _refresh_profile() -> void:
@@ -2041,6 +2056,16 @@ func _refresh_breeding_deck() -> void:
 	_update_slot_ui(1, _get_creature_by_id(parent_a_id), _slot_a_swatch, _slot_a_lbl)
 	_update_slot_ui(2, _get_creature_by_id(parent_b_id), _slot_b_swatch, _slot_b_lbl)
 
+	# +20 Schnell in den ersten Aufträgen (1-3) ausblenden; ab Auftrag 4+ & im Freien Labor zeigen!
+	var allow_20 := true
+	if campaign.game_mode == "campaign":
+		var cur_ord := campaign.get_order(campaign.active_order_id)
+		allow_20 = int(cur_ord.get("number", 1)) >= 4
+	if _litter_btns.has(20):
+		(_litter_btns[20] as Button).visible = allow_20
+	if not allow_20 and litter_size == 20:
+		litter_size = 4
+
 	for sz in _litter_btns.keys():
 		var b: Button = _litter_btns[sz]
 		if int(sz) == litter_size:
@@ -2054,15 +2079,26 @@ func _refresh_breeding_deck() -> void:
 	var is_breed_ready := (not _get_creature_by_id(parent_a_id).is_empty()) and (not _get_creature_by_id(parent_b_id).is_empty()) and (parent_a_id != parent_b_id)
 	var needs_punnett := is_breed_ready and campaign.is_punnett_required_for_active_order() and not campaign.current_order_used_punnett
 	_btn_punnett.disabled = not is_breed_ready
-	_btn_breed.disabled = (not is_breed_ready) or stage.is_hatching()
+	_pulse_punnett = needs_punnett
 	if needs_punnett:
-		_btn_breed.text = "Erst Quadrat!"
-		UITheme.style_primary_button(_btn_breed, UITheme.ACCENT_ORANGE)
-		UITheme.style_primary_button(_btn_punnett, UITheme.ACCENT_GOLD)
-	else:
-		_btn_breed.text = "Züchten!"
-		UITheme.style_primary_button(_btn_breed, UITheme.ACCENT_GREEN)
+		# Züchten deutlich deaktiviert & ausgegraut mit Schloss-Icon; Kreuzungsquadrat als einziger farbiger Haupt-Button!
+		_btn_breed.disabled = true
+		_btn_breed.text = "   Züchten"
+		_breed_lock_icon.visible = true
+		_btn_breed.add_theme_stylebox_override("disabled", UITheme.make_box(Color(0.86, 0.88, 0.90, 0.9), Color(0.74, 0.78, 0.82), 11, 1, 14, 8))
+		_btn_breed.add_theme_color_override("font_disabled_color", Color(0.48, 0.54, 0.60, 1.0))
 		UITheme.style_primary_button(_btn_punnett, UITheme.ACCENT_BLUE)
+	else:
+		_btn_breed.disabled = (not is_breed_ready) or stage.is_hatching()
+		_btn_breed.text = "Züchten!"
+		_breed_lock_icon.visible = false
+		UITheme.style_primary_button(_btn_breed, UITheme.ACCENT_GREEN)
+		# Kreuzungsquadrat wird ruhiger Sekundär-Button, sobald Schritt 1 erledigt ist
+		_btn_punnett.remove_theme_stylebox_override("normal")
+		_btn_punnett.remove_theme_stylebox_override("hover")
+		_btn_punnett.remove_theme_stylebox_override("pressed")
+		_btn_punnett.remove_theme_color_override("font_color")
+		_btn_punnett.remove_theme_color_override("font_hover_color")
 
 
 func _update_slot_ui(slot_num: int, c: Dictionary, sw_host: Control, lbl: Label) -> void:
@@ -2276,19 +2312,26 @@ func _run_smoke_test() -> void:
 	_teacher_pw_edit.text = "EAGLE"
 	_submit_teacher_password()
 	assert(campaign.teacher_unlock_all, "Passwort EAGLE muss alle Kapitel freischalten")
-	# 4. Pflicht-Quadrat & Performance-Schutz bei +20 Schnellzucht (Auftrag 2)
+	# 4. Pflicht-Quadrat, Button-Hierarchie & +20-Regel prüfen
 	_load_active_order("ord_02")
-	campaign.predictions_enabled = false
-	litter_size = 20
-	# Ohne gelöstes Quadrat darf Auftrag 2 noch nicht züchten (öffnet stattdessen das Quadrat!)
-	_on_breed_pressed()
-	assert(creatures.size() == 2 and _punnett_modal.visible, "Pflicht-Quadrat muss Züchten blockieren und Modal öffnen")
+	_refresh_all_ui()
+	assert(not (_litter_btns[20] as Button).visible, "+20 Schnell muss in Auftrag 2 ausgeblendet sein")
+	assert(_btn_breed.disabled, "Züchten muss vor gelöstem Pflicht-Quadrat deaktiviert sein")
+	_on_open_punnett()
 	_punnett_modal._auto_fill_all()
 	_punnett_modal.visible = false
-	# Jetzt ist Schritt 1 erledigt -> 2x +20 züchten!
+	assert(not _btn_breed.disabled, "Nach gelöstem Quadrat muss Züchten aktiv sein")
+	# Performance-Schutz bei +20 Schnellzucht in Auftrag 4 (ab Auftrag 4 sichtbar!)
+	_load_active_order("ord_04")
+	_refresh_all_ui()
+	assert((_litter_btns[20] as Button).visible, "+20 Schnell muss ab Auftrag 4 sichtbar sein")
+	campaign.predictions_enabled = false
+	parent_a_id = int(creatures[0]["id"])
+	parent_b_id = int(creatures[1]["id"])
+	litter_size = 20
 	_on_breed_pressed()
 	_on_breed_pressed()
-	assert(creatures.size() == 42, "Nach 2x +20 müssen 42 Tiere existieren")
+	assert(creatures.size() == 43, "Nach 2x +20 bei 3 Starttieren müssen 43 Tiere existieren")
 	var vis_cnt := 0
 	for c in creatures:
 		if not bool(c.get("archived", false)):
