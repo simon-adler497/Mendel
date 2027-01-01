@@ -58,9 +58,9 @@ func _setup_environment() -> void:
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.40
+	env.ambient_light_energy = 0.30
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.94
+	env.tonemap_exposure = 0.85
 
 	# SSAO (aktiv auf Forward+; im WebGL2/Compatibility-Renderer sicher & fehlerfrei ignoriert)
 	env.ssao_enabled = true
@@ -73,22 +73,22 @@ func _setup_environment() -> void:
 	we.environment = env
 	add_child(we)
 
-	# 1. Warmes Hauptlicht (Key Light) – ausgewogene Energie, damit der Boden nicht überstrahlt!
+	# 1. Warmes Hauptlicht (Key Light) – dezent gedämpft, damit helle Farben wie Gelb nicht überstrahlen!
 	var key_light := DirectionalLight3D.new()
 	key_light.name = "KeyLight_WarmSun"
-	key_light.light_color = Color(1.0, 0.94, 0.84, 1.0)
-	key_light.light_energy = 0.86
+	key_light.light_color = Color(1.0, 0.94, 0.85, 1.0)
+	key_light.light_energy = 0.66
 	key_light.shadow_enabled = true
 	key_light.shadow_blur = 2.6
-	key_light.shadow_opacity = 0.62
+	key_light.shadow_opacity = 0.65
 	key_light.rotation_degrees = Vector3(-46.0, 34.0, 0.0)
 	add_child(key_light)
 
 	# 2. Sanftes Aufhelllicht (Fill Light) von der Schattenseite
 	var fill_light := DirectionalLight3D.new()
 	fill_light.name = "FillLight_Soft"
-	fill_light.light_color = Color(0.86, 0.93, 1.0, 1.0)
-	fill_light.light_energy = 0.24
+	fill_light.light_color = Color(0.86, 0.92, 1.0, 1.0)
+	fill_light.light_energy = 0.18
 	fill_light.shadow_enabled = false
 	fill_light.rotation_degrees = Vector3(-22.0, -118.0, 0.0)
 	add_child(fill_light)
@@ -96,8 +96,8 @@ func _setup_environment() -> void:
 	# 3. Kühles Rim Light von hinten für weiche, plastische Silhouetten
 	var rim_light := DirectionalLight3D.new()
 	rim_light.name = "RimLight_CoolBack"
-	rim_light.light_color = Color(0.72, 0.87, 1.0, 1.0)
-	rim_light.light_energy = 0.58
+	rim_light.light_color = Color(0.74, 0.87, 1.0, 1.0)
+	rim_light.light_energy = 0.42
 	rim_light.shadow_enabled = false
 	rim_light.rotation_degrees = Vector3(-28.0, 175.0, 0.0)
 	add_child(rim_light)

@@ -12,7 +12,7 @@ var customers: Dictionary = {}
 var orders: Array = []
 
 # Persistenter Zustand
-var language_mode: String = "entdecker" # "entdecker" | "forscher" (NIEMALS G/M!)
+var language_mode: String = "forscher" # Nur noch Forscher-Modus aktiv
 var predictions_enabled: bool = true
 var teacher_unlock_all: bool = false
 var order_stars: Dictionary = {} # order_id -> int (1..3)
@@ -290,9 +290,7 @@ func load_save() -> void:
 	var parsed = JSON.parse_string(f.get_as_text())
 	if not (parsed is Dictionary):
 		return
-	language_mode = str(parsed.get("language_mode", "entdecker"))
-	if language_mode != "entdecker" and language_mode != "forscher":
-		language_mode = "entdecker"
+	language_mode = "forscher"
 	predictions_enabled = bool(parsed.get("predictions_enabled", true))
 	teacher_unlock_all = bool(parsed.get("teacher_unlock_all", false))
 	order_stars = parsed.get("order_stars", {})

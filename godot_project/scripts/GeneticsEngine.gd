@@ -10,7 +10,7 @@ const CHAPTER_INTERMEDIATE := "intermediate"
 const CHAPTER_CODOMINANT := "codominant"
 
 const COLOR_BLUE := Color(0.176, 0.490, 0.824, 1.0)    # #2D7DD2
-const COLOR_YELLOW := Color(0.957, 0.769, 0.188, 1.0)  # #F4C430
+const COLOR_YELLOW := Color(0.898, 0.722, 0.180, 1.0)  # #E5B82E (weich, überstrahlt nicht!)
 const COLOR_GREEN := Color(0.224, 0.663, 0.420, 1.0)   # #39A96B
 
 const CREATURE_NAMES := [

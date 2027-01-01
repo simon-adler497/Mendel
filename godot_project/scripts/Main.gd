@@ -22,8 +22,6 @@ var _ui_root: Control
 var _chapter_buttons: Dictionary = {}
 var _btn_mode_campaign: Button
 var _btn_mode_freelab: Button
-var _btn_lang_entdecker: Button
-var _btn_lang_forscher: Button
 var _btn_mute: Button
 var _btn_settings: Button
 var _stars_hdr_lbl: Label
@@ -77,6 +75,10 @@ var _toast_timer: float = 0.0
 var _settings_overlay: Control
 var _chk_predictions: CheckBox
 var _chk_teacher_unlock: CheckBox
+var _teacher_pw_box: VBoxContainer
+var _teacher_pw_edit: LineEdit
+var _teacher_pw_status: Label
+var _updating_teacher_chk: bool = false
 var _complete_overlay: Control
 var _complete_title_lbl: Label
 var _complete_stars_lbl: Label
@@ -86,7 +88,6 @@ var _complete_next_btn: Button
 var _punnett_modal: PunnettModal
 var _prediction_modal: PredictionModal
 var _pedigree_modal: PedigreeModal
-var _reflection_modal: ReflectionModal
 
 var _rng := RandomNumberGenerator.new()
 
@@ -222,14 +223,6 @@ func _build_ui() -> void:
 	_pedigree_modal.closed.connect(_sync_camera_block)
 	_ui_root.add_child(_pedigree_modal)
 
-	_reflection_modal = ReflectionModal.new()
-	_reflection_modal.notes_changed.connect(func(ch_id: String, notes: Array) -> void:
-		campaign.reflection_notes[ch_id] = notes
-		campaign.save_state()
-	)
-	_reflection_modal.closed.connect(_sync_camera_block)
-	_ui_root.add_child(_reflection_modal)
-
 	_build_settings_overlay()
 	_build_complete_overlay()
 
@@ -285,33 +278,6 @@ func _build_header_bar() -> Control:
 	_btn_mode_freelab.add_theme_font_size_override("font_size", 12)
 	_btn_mode_freelab.pressed.connect(func() -> void: _set_game_mode("free_lab"))
 	h.add_child(_btn_mode_freelab)
-
-	var sep2 := VSeparator.new()
-	h.add_child(sep2)
-
-	# Differenzierungsschalter: EXAKT Entdecker / Forscher (ohne G/M!)
-	_btn_lang_entdecker = Button.new()
-	_btn_lang_entdecker.text = "Entdecker"
-	_btn_lang_entdecker.custom_minimum_size = Vector2(82, 34)
-	_btn_lang_entdecker.add_theme_font_size_override("font_size", 12)
-	_btn_lang_entdecker.pressed.connect(func() -> void: _set_language_mode("entdecker"))
-	h.add_child(_btn_lang_entdecker)
-
-	_btn_lang_forscher = Button.new()
-	_btn_lang_forscher.text = "Forscher"
-	_btn_lang_forscher.custom_minimum_size = Vector2(76, 34)
-	_btn_lang_forscher.add_theme_font_size_override("font_size", 12)
-	_btn_lang_forscher.pressed.connect(func() -> void: _set_language_mode("forscher"))
-	h.add_child(_btn_lang_forscher)
-
-	# Auswertung
-	var btn_eval := Button.new()
-	btn_eval.text = "Auswertung"
-	btn_eval.custom_minimum_size = Vector2(108, 34)
-	btn_eval.add_theme_font_size_override("font_size", 12)
-	UITheme.style_header_pill(btn_eval, false)
-	btn_eval.pressed.connect(_open_reflection_card)
-	h.add_child(btn_eval)
 
 	# Mute-Button (1 Klick)
 	_btn_mute = Button.new()
@@ -798,11 +764,55 @@ func _build_settings_overlay() -> void:
 	_chk_teacher_unlock.text = "Alle Kapitel freischalten (Lehrkraft)"
 	_chk_teacher_unlock.button_pressed = campaign.teacher_unlock_all
 	_chk_teacher_unlock.toggled.connect(func(on: bool) -> void:
-		campaign.teacher_unlock_all = on
-		campaign.save_state()
-		_refresh_header()
+		if _updating_teacher_chk:
+			return
+		if on:
+			if campaign.teacher_unlock_all:
+				return
+			# Checkbox zunächst zurückstellen, bis das Passwort "EAGLE" eingegeben wurde
+			_updating_teacher_chk = true
+			_chk_teacher_unlock.button_pressed = false
+			_updating_teacher_chk = false
+			_teacher_pw_box.visible = true
+			_teacher_pw_edit.text = ""
+			_teacher_pw_status.text = ""
+			_teacher_pw_edit.grab_focus()
+		else:
+			campaign.teacher_unlock_all = false
+			_teacher_pw_box.visible = false
+			_teacher_pw_status.text = ""
+			campaign.save_state()
+			_refresh_header()
 	)
 	v.add_child(_chk_teacher_unlock)
+
+	_teacher_pw_box = VBoxContainer.new()
+	_teacher_pw_box.visible = false
+	_teacher_pw_box.add_theme_constant_override("separation", 6)
+	v.add_child(_teacher_pw_box)
+
+	var pw_row := HBoxContainer.new()
+	pw_row.add_theme_constant_override("separation", 6)
+	_teacher_pw_box.add_child(pw_row)
+
+	_teacher_pw_edit = LineEdit.new()
+	_teacher_pw_edit.placeholder_text = "Lehrkraft-Passwort..."
+	_teacher_pw_edit.secret = true
+	_teacher_pw_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_teacher_pw_edit.custom_minimum_size = Vector2(0, 34)
+	_teacher_pw_edit.text_submitted.connect(func(_t: String) -> void: _submit_teacher_password())
+	pw_row.add_child(_teacher_pw_edit)
+
+	var pw_ok_btn := Button.new()
+	pw_ok_btn.text = "Freischalten"
+	pw_ok_btn.custom_minimum_size = Vector2(110, 34)
+	UITheme.style_primary_button(pw_ok_btn, UITheme.ACCENT_GREEN)
+	pw_ok_btn.pressed.connect(_submit_teacher_password)
+	pw_row.add_child(pw_ok_btn)
+
+	_teacher_pw_status = Label.new()
+	_teacher_pw_status.add_theme_font_size_override("font_size", 12)
+	_teacher_pw_box.add_child(_teacher_pw_status)
 
 	var cam_btn := Button.new()
 	cam_btn.text = "Kamera-Ansicht zurücksetzen"
@@ -886,15 +896,6 @@ func _build_complete_overlay() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
-
-	var eval_btn := Button.new()
-	eval_btn.text = "Auswertung (PNG)"
-	eval_btn.custom_minimum_size = Vector2(170, 42)
-	eval_btn.pressed.connect(func() -> void:
-		_complete_overlay.visible = false
-		_open_reflection_card()
-	)
-	row.add_child(eval_btn)
 
 	_complete_next_btn = Button.new()
 	_complete_next_btn.text = "Nächster Auftrag ->"
@@ -1127,7 +1128,6 @@ func _sync_camera_block() -> void:
 		(_punnett_modal != null and _punnett_modal.visible)
 		or (_prediction_modal != null and _prediction_modal.visible)
 		or (_pedigree_modal != null and _pedigree_modal.visible)
-		or (_reflection_modal != null and _reflection_modal.visible)
 		or (_settings_overlay != null and _settings_overlay.visible)
 		or (_complete_overlay != null and _complete_overlay.visible)
 	)
@@ -1505,11 +1505,24 @@ func _open_pedigree_for_selected() -> void:
 	_sync_camera_block()
 
 
-func _open_reflection_card() -> void:
-	AudioMgr.play_sfx("select_pop")
-	var gdata := _build_graph_data()
-	_reflection_modal.open_reflection(campaign, gdata["cats"], int(gdata["n"]), bool(gdata["has_exp"]))
-	_sync_camera_block()
+func _submit_teacher_password() -> void:
+	if _teacher_pw_edit.text.strip_edges() == "EAGLE":
+		AudioMgr.play_sfx("predict_correct")
+		campaign.teacher_unlock_all = true
+		campaign.save_state()
+		_updating_teacher_chk = true
+		_chk_teacher_unlock.button_pressed = true
+		_updating_teacher_chk = false
+		_teacher_pw_box.visible = false
+		_teacher_pw_status.text = ""
+		_refresh_header()
+		_show_toast("Alle Kapitel wurden freigeschaltet!")
+	else:
+		AudioMgr.play_sfx("ui_click")
+		_teacher_pw_status.text = "Falsches Passwort!"
+		_teacher_pw_status.add_theme_color_override("font_color", UITheme.ACCENT_RED)
+		_teacher_pw_edit.text = ""
+		_teacher_pw_edit.grab_focus()
 
 
 # ==============================================================================
@@ -1543,8 +1556,6 @@ func _refresh_header() -> void:
 
 	UITheme.style_header_pill(_btn_mode_campaign, campaign.game_mode == "campaign", UITheme.ACCENT_GREEN)
 	UITheme.style_header_pill(_btn_mode_freelab, campaign.game_mode == "free_lab", UITheme.ACCENT_GREEN)
-	UITheme.style_header_pill(_btn_lang_entdecker, campaign.language_mode == "entdecker", UITheme.ACCENT_GOLD)
-	UITheme.style_header_pill(_btn_lang_forscher, campaign.language_mode == "forscher", UITheme.ACCENT_GOLD)
 	_btn_mute.text = "Ton AUS" if AudioMgr.muted else "Ton AN"
 
 	var active_ch := campaign.get_chapter(campaign.active_chapter_id)
@@ -1881,13 +1892,20 @@ func _run_smoke_test() -> void:
 	_refresh_all_ui()
 	_on_breed_pressed()
 	assert(creatures.size() == 2, "Ohne Eltern darf nichts schlüpfen")
-	# 3. Alle 12 Aufträge, 3 Kapitel, Entdecker & Forscher
+	# 3. Alle 12 Aufträge, 3 Kapitel (Forscher-Modus)
+	assert(campaign.language_mode == "forscher", "Nur Forscher-Modus darf aktiv sein")
 	campaign.teacher_unlock_all = true
 	for order_item in campaign.orders:
 		_load_active_order(str(order_item["id"]))
-		_set_language_mode("entdecker")
-		_set_language_mode("forscher")
 		assert(creatures.size() >= 2, "Jeder Auftrag braucht mind. 2 Starttiere")
+	# Passwort-Schutz für Lehrkraft-Freischaltung prüfen
+	campaign.teacher_unlock_all = false
+	_teacher_pw_edit.text = "FALSCH"
+	_submit_teacher_password()
+	assert(not campaign.teacher_unlock_all, "Falsches Passwort darf nicht freischalten")
+	_teacher_pw_edit.text = "EAGLE"
+	_submit_teacher_password()
+	assert(campaign.teacher_unlock_all, "Passwort EAGLE muss alle Kapitel freischalten")
 	# 4. Performance-Schutz bei +20 Schnellzucht (42 Tiere -> max 15 auf Bühne)
 	_load_active_order("ord_02")
 	campaign.predictions_enabled = false
@@ -1908,8 +1926,6 @@ func _run_smoke_test() -> void:
 	selected_creature_id = int(creatures[-1]["id"])
 	_open_pedigree_for_selected()
 	_pedigree_modal.visible = false
-	_open_reflection_card()
-	_reflection_modal.visible = false
 	_set_game_mode("free_lab")
 	var before_fl := creatures.size()
 	_on_freelab_add_custom()
