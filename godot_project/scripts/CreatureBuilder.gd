@@ -55,6 +55,10 @@ static func build_creature_rig(creature_data: Dictionary) -> CreatureRig:
 	var socket_tail: Node3D = body_inst.find_child("socket_tail", true, false)
 	var socket_head_top: Node3D = body_inst.find_child("socket_head_top", true, false)
 	rig.head_top_socket = socket_head_top
+	rig.left_eye = body_inst.find_child("LeftEye", true, false)
+	rig.right_eye = body_inst.find_child("RightEye", true, false)
+	rig.left_arm = body_inst.find_child("LeftArm", true, false)
+	rig.right_arm = body_inst.find_child("RightArm", true, false)
 
 	# 2. Passende Ohren auf socket_ears montieren
 	var pheno: Dictionary = creature_data["phenotype"]

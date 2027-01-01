@@ -14,6 +14,10 @@ var ear_left: Node3D
 var ear_right: Node3D
 var tail_node: Node3D
 var head_top_socket: Node3D
+var left_eye: Node3D
+var right_eye: Node3D
+var left_arm: Node3D
+var right_arm: Node3D
 var fur_shader_mat: ShaderMaterial
 
 var _halo_mesh: MeshInstance3D
@@ -23,6 +27,10 @@ var _hop_timer: float = 0.0
 var _hop_duration: float = 0.42
 var _is_selected: bool = false
 var _parent_role: int = 0 # 0=keiner, 1=Elternteil 1, 2=Elternteil 2
+var _blink_timer: Timer
+var _wave_timer: Timer
+var _is_waving: bool = false
+var _right_arm_rest_rot: Vector3 = Vector3.ZERO
 
 var target_position: Vector3 = Vector3.ZERO
 var target_yaw: float = 0.0
@@ -32,6 +40,84 @@ var _has_target: bool = false
 func _ready() -> void:
 	_phase = randf() * TAU
 	_create_hitbox()
+	if right_arm != null:
+		_right_arm_rest_rot = right_arm.rotation
+	_setup_idle_timers()
+
+
+func _setup_idle_timers() -> void:
+	# Zufälliger Blinzel-Timer (2.5 bis 5.5 s, versetzt pro Kreatur)
+	_blink_timer = Timer.new()
+	_blink_timer.one_shot = true
+	_blink_timer.timeout.connect(_on_blink_timeout)
+	add_child(_blink_timer)
+	_blink_timer.start(randf_range(1.2, 4.8))
+
+	# Zufälliger Winke-Timer (8 bis 16 s, zeitversetzt pro Monster)
+	_wave_timer = Timer.new()
+	_wave_timer.one_shot = true
+	_wave_timer.timeout.connect(_on_wave_timeout)
+	add_child(_wave_timer)
+	_wave_timer.start(randf_range(3.5, 14.5))
+
+
+func _on_blink_timeout() -> void:
+	if left_eye != null and right_eye != null and is_inside_tree():
+		var tw := create_tween()
+		# Erstes Blinzeln (0.06s zu -> 0.06s auf)
+		tw.set_parallel(true)
+		tw.tween_property(left_eye, "scale:y", 0.08, 0.06)
+		tw.tween_property(right_eye, "scale:y", 0.08, 0.06)
+		tw.chain().set_parallel(true)
+		tw.tween_property(left_eye, "scale:y", 1.0, 0.06)
+		tw.tween_property(right_eye, "scale:y", 1.0, 0.06)
+
+		# 20 % Chance auf kurzes Doppel-Blinzeln
+		if randf() < 0.20:
+			tw.chain().tween_interval(0.08)
+			tw.chain().set_parallel(true)
+			tw.tween_property(left_eye, "scale:y", 0.08, 0.06)
+			tw.tween_property(right_eye, "scale:y", 0.08, 0.06)
+			tw.chain().set_parallel(true)
+			tw.tween_property(left_eye, "scale:y", 1.0, 0.06)
+			tw.tween_property(right_eye, "scale:y", 1.0, 0.06)
+
+	if _blink_timer != null:
+		_blink_timer.start(randf_range(2.5, 5.5))
+
+
+func _on_wave_timeout() -> void:
+	if right_arm != null and not _is_waving and is_inside_tree():
+		_is_waving = true
+		var base_rot := _right_arm_rest_rot
+		var wave_up_z := base_rot.z + deg_to_rad(112.0)
+		var wave_fwd_x := base_rot.x + deg_to_rad(-14.0)
+		var swing := deg_to_rad(20.0)
+		var cycles := randi_range(2, 3)
+
+		var tw := create_tween()
+		tw.set_trans(Tween.TRANS_SINE)
+		tw.set_ease(Tween.EASE_IN_OUT)
+		# Arm nach oben in Winke-Position heben
+		tw.set_parallel(true)
+		tw.tween_property(right_arm, "rotation:z", wave_up_z, 0.26)
+		tw.tween_property(right_arm, "rotation:x", wave_fwd_x, 0.26)
+		tw.set_parallel(false)
+		# 2-3 schnelle kleine Hin-und-Her-Drehungen (±20°)
+		for _i in range(cycles):
+			tw.tween_property(right_arm, "rotation:z", wave_up_z + swing, 0.13)
+			tw.tween_property(right_arm, "rotation:z", wave_up_z - swing, 0.13)
+		# Arm wieder sanft in die Ausgangsrotation absenken
+		tw.set_parallel(true)
+		tw.tween_property(right_arm, "rotation:z", base_rot.z, 0.28)
+		tw.tween_property(right_arm, "rotation:x", base_rot.x, 0.28)
+		tw.set_parallel(false)
+		tw.tween_callback(func() -> void:
+			_is_waving = false
+		)
+
+	if _wave_timer != null:
+		_wave_timer.start(randf_range(8.0, 16.0))
 
 
 func _create_hitbox() -> void:

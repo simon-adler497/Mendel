@@ -2290,8 +2290,13 @@ func _refresh_archive_list() -> void:
 
 func _run_smoke_test() -> void:
 	await get_tree().process_frame
-	# 1. Startzustand
+	# 1. Startzustand + Blinzel-/Winke-Nodes prüfen
 	assert(creatures.size() == 2, "Auftrag 1 braucht 2 Starttiere")
+	var sample_rig: CreatureRig = stage._rigs[int(creatures[0]["id"])]
+	assert(sample_rig.left_eye != null and sample_rig.right_eye != null, "LeftEye & RightEye müssen existieren")
+	assert(sample_rig.left_arm != null and sample_rig.right_arm != null, "LeftArm & RightArm müssen existieren")
+	sample_rig._on_blink_timeout()
+	sample_rig._on_wave_timeout()
 	# 2. Null-Eltern-Edge-Case
 	parent_a_id = -1
 	parent_b_id = -1

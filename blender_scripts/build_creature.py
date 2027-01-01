@@ -242,22 +242,60 @@ def build_creature_body() -> str:
             mat_idx=0,
         )
 
-    # Kurze, rundliche Animal-Crossing-Ärmchen
-    for sx in (-1.0, 1.0):
+    create_mesh_obj("body_mesh", bm_fur, [mat_fur], parent=root, smooth=True, subsurf_levels=1)
+
+    # 1b. LeftArm & RightArm als eigene Child-Nodes mit Pivot exakt im Schultergelenk!
+    for arm_name, sx in (("LeftArm", -1.0), ("RightArm", 1.0)):
+        bm_arm = bmesh.new()
         bm_add_uv_sphere(
-            bm_fur,
+            bm_arm,
             radius=1.0,
             u_segments=8,
             v_segments=5,
-            scale=(0.068, 0.075, 0.098),
-            center=(sx * 0.255, -0.050, 0.300),
-            rot_deg=(18.0, sx * -32.0, sx * 10.0),
+            scale=(0.068, 0.074, 0.102),
+            center=(sx * 0.048, -0.018, -0.048),
+            rot_deg=(16.0, sx * -32.0, sx * 10.0),
             mat_idx=0,
         )
+        create_mesh_obj(
+            arm_name,
+            bm_arm,
+            [mat_fur],
+            location=(sx * 0.212, -0.032, 0.345),
+            parent=root,
+            smooth=True,
+            subsurf_levels=1,
+        )
 
-    create_mesh_obj("body_mesh", bm_fur, [mat_fur], parent=root, smooth=True, subsurf_levels=1)
+    # 2. LeftEye & RightEye als eigene Child-Nodes (Pivot exakt im Augenmittelpunkt zum Blinzeln!)
+    for eye_name, sx in (("LeftEye", -1.0), ("RightEye", 1.0)):
+        bm_eye = bmesh.new()
+        eye_p, eye_n = _head_surface_point_and_normal(sx * 24.5, 4.0)
+        # Alle Augenschichten lokal um (0,0,0) = eye_p aufbauen!
+        _add_normal_aligned_ellipsoid(
+            bm_eye, -eye_n * 0.010, eye_n, (0.053, 0.015, 0.058), mat_idx=1, u_segments=12, v_segments=6
+        )
+        _add_normal_aligned_ellipsoid(
+            bm_eye, -eye_n * 0.006, eye_n, (0.048, 0.014, 0.053), mat_idx=2, u_segments=12, v_segments=6
+        )
+        _add_normal_aligned_ellipsoid(
+            bm_eye, -eye_n * 0.003, eye_n, (0.039, 0.012, 0.043), mat_idx=3, u_segments=12, v_segments=6
+        )
+        shine_p, shine_n = _head_surface_point_and_normal(sx * 24.5 - 3.6, 8.2)
+        _add_normal_aligned_ellipsoid(
+            bm_eye, (shine_p - eye_p) + shine_n * 0.003, shine_n, (0.014, 0.006, 0.015), mat_idx=4, u_segments=8, v_segments=4
+        )
+        create_mesh_obj(
+            eye_name,
+            bm_eye,
+            materials,
+            location=(eye_p.x, eye_p.y, eye_p.z),
+            parent=root,
+            smooth=True,
+            subsurf_levels=0,
+        )
 
-    # 2. Gesichtsteile: EXAKT auf der Kopfoberfläche ausgerichtet & sanft versenkt!
+    # 3. Übrige Gesichtsteile & Pfotenkissen (Wangen, Nase, geschwungenes Lächeln)
     bm_face = bmesh.new()
 
     for sx in (-1.0, 1.0):
@@ -270,26 +308,6 @@ def build_creature_body() -> str:
             scale=(0.048, 0.040, 0.026),
             center=(sx * 0.125, -0.104, 0.052),
             mat_idx=8,
-        )
-
-        # Augen: weich, groß & süß (dunkle Iris/Pupille dominiert, sehr flach im Profil!)
-        eye_p, eye_n = _head_surface_point_and_normal(sx * 24.5, 4.0)
-        # (a) Ganz schmales dezentes Weiß, tief versenkt
-        _add_normal_aligned_ellipsoid(
-            bm_face, eye_p - eye_n * 0.010, eye_n, (0.053, 0.015, 0.058), mat_idx=1, u_segments=12, v_segments=6
-        )
-        # (b) Große warme dunkelbraune Iris
-        _add_normal_aligned_ellipsoid(
-            bm_face, eye_p - eye_n * 0.006, eye_n, (0.048, 0.014, 0.053), mat_idx=2, u_segments=12, v_segments=6
-        )
-        # (c) Große dunkle Pupille (weicher Knopfaugen-Look)
-        _add_normal_aligned_ellipsoid(
-            bm_face, eye_p - eye_n * 0.003, eye_n, (0.039, 0.012, 0.043), mat_idx=3, u_segments=12, v_segments=6
-        )
-        # (d) Kleines weißes Glanzlicht leicht oben rechts/links
-        shine_p, shine_n = _head_surface_point_and_normal(sx * 24.5 - 3.6, 8.2)
-        _add_normal_aligned_ellipsoid(
-            bm_face, shine_p + shine_n * 0.003, shine_n, (0.014, 0.006, 0.015), mat_idx=4, u_segments=8, v_segments=4
         )
 
         # Wangen: sehr flach & eng an der Kopffläche nach außen gedreht!
