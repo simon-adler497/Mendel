@@ -3,11 +3,13 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 
 // Modus: 0 = Einfarbig, 1 = Intermediär (Mischfarbe), 2 = Kodominant (Blau-Gelb gefleckt)
 uniform int pattern_mode = 0;
-uniform vec4 color_primary : source_color = vec4(0.176, 0.490, 0.824, 1.0);   // Blau #2D7DD2
-uniform vec4 color_secondary : source_color = vec4(0.957, 0.769, 0.188, 1.0); // Gelb #F4C430
-uniform vec4 color_intermediate : source_color = vec4(0.224, 0.663, 0.420, 1.0); // Grün #39A96B
+uniform vec4 color_primary : source_color = vec4(0.20, 0.50, 0.80, 1.0);
+uniform vec4 color_secondary : source_color = vec4(0.93, 0.75, 0.24, 1.0);
+uniform vec4 color_intermediate : source_color = vec4(0.25, 0.65, 0.44, 1.0);
 uniform float spot_seed = 1.0;
 uniform float highlight_boost = 0.0;
+uniform bool has_normal_map = false;
+uniform sampler2D velvet_normal_map : hint_normal, filter_linear_mipmap, repeat_enable;
 
 varying vec3 local_pos;
 
@@ -28,31 +30,35 @@ void fragment() {
 	vec3 base_col = color_primary.rgb;
 
 	if (pattern_mode == 1) {
-		// Intermediär: saubere Mischfarbe mit winziger samtiger Farbnuance
-		float micro = 0.03 * sin(local_pos.y * 18.0 + local_pos.x * 14.0);
+		float micro = 0.025 * sin(local_pos.y * 18.0 + local_pos.x * 14.0);
 		base_col = clamp(color_intermediate.rgb + vec3(micro), 0.0, 1.0);
 	} else if (pattern_mode == 2) {
-		// Kodominant: klare, niedliche, kontrastreiche Flecken/Scheckung beider Farben
 		float f = spot_field(local_pos, spot_seed);
-		float mask = smoothstep(0.06, 0.22, f);
+		float mask = smoothstep(0.06, 0.20, f);
 		base_col = mix(color_primary.rgb, color_secondary.rgb, mask);
 	}
 
-	// Sanfter Plüsch-Fresnel-Rand (weiche Samt-Kante ohne Plastikglanz)
-	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.4);
-	vec3 rim_tint = mix(base_col, vec3(1.0, 0.99, 0.96), 0.55);
-	vec3 final_col = mix(base_col, rim_tint, fresnel * 0.26);
+	// Sanfter, samtiger Animal-Crossing-Fresnel-Effekt für weichere, plastische Figuren
+	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float fresnel = pow(1.0 - ndotv, 2.2);
+	vec3 rim_tint = mix(base_col, vec3(0.98, 0.97, 0.93), 0.48);
+	vec3 final_col = mix(base_col, rim_tint, fresnel * 0.28);
 
-	// Subtile Plüsch-Mikrostruktur
-	float fuzz = 0.018 * sin(local_pos.x * 55.0) * sin(local_pos.y * 55.0) * sin(local_pos.z * 55.0);
+	// Feine Plüsch-/Filz-Mikrovariation gegen Plastik-Look
+	float fuzz = 0.016 * sin(local_pos.x * 64.0) * sin(local_pos.y * 64.0) * sin(local_pos.z * 64.0);
 	final_col = clamp(final_col + vec3(fuzz), 0.0, 1.0);
 
 	ALBEDO = final_col;
-	ROUGHNESS = 0.90;
+	ROUGHNESS = 0.85;
 	METALLIC = 0.0;
-	SPECULAR = 0.14;
+	SPECULAR = 0.08;
+
+	if (has_normal_map) {
+		NORMAL_MAP = texture(velvet_normal_map, UV * 3.0).rgb;
+		NORMAL_MAP_DEPTH = 0.42;
+	}
 
 	if (highlight_boost > 0.001) {
-		EMISSION = mix(final_col, vec3(1.0, 0.96, 0.80), 0.45) * (0.20 + fresnel * 0.35) * highlight_boost;
+		EMISSION = mix(final_col, vec3(1.0, 0.95, 0.78), 0.45) * (0.14 + fresnel * 0.30) * highlight_boost;
 	}
 }

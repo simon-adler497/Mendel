@@ -7,6 +7,7 @@ extends Node3D
 
 var creature_id: int = -1
 var creature_data: Dictionary = {}
+var visual_signature: String = ""
 
 var body_pivot: Node3D
 var ear_left: Node3D
@@ -49,6 +50,23 @@ func _create_hitbox() -> void:
 
 
 func setup_indicators() -> void:
+	# Sanfte Kontaktschatten-Scheibe (weicher AO-Effekt im Animal-Crossing-Stil, auch in WebGL2!)
+	var shadow_disc := MeshInstance3D.new()
+	shadow_disc.name = "ContactShadow"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.34
+	cyl.bottom_radius = 0.34
+	cyl.height = 0.008
+	cyl.radial_segments = 20
+	shadow_disc.mesh = cyl
+	var smat := StandardMaterial3D.new()
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.albedo_color = Color(0.10, 0.16, 0.12, 0.24)
+	shadow_disc.material_override = smat
+	shadow_disc.position = Vector3(0.0, 0.012, 0.0)
+	add_child(shadow_disc)
+
 	# Sanfter Boden-Auswahlring
 	_halo_mesh = MeshInstance3D.new()
 	_halo_mesh.name = "SelectionHalo"

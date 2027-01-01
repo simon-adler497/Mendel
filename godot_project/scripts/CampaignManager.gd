@@ -206,7 +206,7 @@ func evaluate_order_goal(order_id: String, creatures: Array) -> Dictionary:
 					seen[coat] = true
 			var parts: Array[String] = []
 			for rc in req_coats:
-				var mark := "✓" if seen.has(rc) else "○"
+				var mark := "OK" if seen.has(rc) else "-"
 				parts.append("%s %s" % [mark, GeneticsEngine.coat_short_label(str(rc))])
 			return {
 				"completed": seen.size() >= req_coats.size(),

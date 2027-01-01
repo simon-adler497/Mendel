@@ -243,13 +243,13 @@ func _build_header_bar() -> Control:
 	bar.add_child(h)
 
 	var logo := Label.new()
-	logo.text = "🧬 Mendels Kreaturen"
+	logo.text = "Mendels Kreaturen"
 	logo.add_theme_font_size_override("font_size", 17)
 	logo.add_theme_color_override("font_color", Color(1, 1, 1, 1))
 	h.add_child(logo)
 
 	_stars_hdr_lbl = Label.new()
-	_stars_hdr_lbl.text = "★ 0/36"
+	_stars_hdr_lbl.text = "Sterne: 0/36"
 	_stars_hdr_lbl.add_theme_font_size_override("font_size", 13)
 	_stars_hdr_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.34))
 	h.add_child(_stars_hdr_lbl)
@@ -306,7 +306,7 @@ func _build_header_bar() -> Control:
 
 	# Auswertung
 	var btn_eval := Button.new()
-	btn_eval.text = "📋 Auswertung"
+	btn_eval.text = "Auswertung"
 	btn_eval.custom_minimum_size = Vector2(108, 34)
 	btn_eval.add_theme_font_size_override("font_size", 12)
 	UITheme.style_header_pill(btn_eval, false)
@@ -315,9 +315,10 @@ func _build_header_bar() -> Control:
 
 	# Mute-Button (1 Klick)
 	_btn_mute = Button.new()
-	_btn_mute.text = "🔊"
+	_btn_mute.text = "Ton AN"
 	_btn_mute.tooltip_text = "Ton ein-/ausschalten"
-	_btn_mute.custom_minimum_size = Vector2(38, 34)
+	_btn_mute.custom_minimum_size = Vector2(72, 34)
+	_btn_mute.add_theme_font_size_override("font_size", 12)
 	UITheme.style_header_pill(_btn_mute, false)
 	_btn_mute.pressed.connect(func() -> void:
 		AudioMgr.toggle_mute()
@@ -328,9 +329,10 @@ func _build_header_bar() -> Control:
 
 	# Einstellungen (Lehrkraft-Schalter, Vorhersagen, Reset)
 	_btn_settings = Button.new()
-	_btn_settings.text = "⚙"
+	_btn_settings.text = "Menü"
 	_btn_settings.tooltip_text = "Einstellungen & Lehrkraft-Optionen"
-	_btn_settings.custom_minimum_size = Vector2(38, 34)
+	_btn_settings.custom_minimum_size = Vector2(60, 34)
+	_btn_settings.add_theme_font_size_override("font_size", 12)
 	UITheme.style_header_pill(_btn_settings, false)
 	_btn_settings.pressed.connect(func() -> void:
 		AudioMgr.play_sfx("ui_click")
@@ -426,14 +428,14 @@ func _build_left_panel() -> Control:
 	_campaign_card.add_child(btn_row)
 
 	var hint_btn := Button.new()
-	hint_btn.text = "💡 Tipp"
+	hint_btn.text = "Tipp"
 	hint_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint_btn.custom_minimum_size = Vector2(0, 36)
 	hint_btn.pressed.connect(_on_show_hint)
 	btn_row.add_child(hint_btn)
 
 	var restart_btn := Button.new()
-	restart_btn.text = "↺ Neu starten"
+	restart_btn.text = "Neu starten"
 	restart_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	restart_btn.custom_minimum_size = Vector2(0, 36)
 	restart_btn.pressed.connect(func() -> void:
@@ -458,7 +460,7 @@ func _build_left_panel() -> Control:
 	vbox.add_child(_freelab_card)
 
 	var fl_title := Label.new()
-	fl_title.text = "🧪 Freies Zucht-Labor"
+	fl_title.text = "Freies Zucht-Labor"
 	fl_title.add_theme_font_size_override("font_size", 16)
 	fl_title.add_theme_color_override("font_color", UITheme.ACCENT_BLUE)
 	_freelab_card.add_child(fl_title)
@@ -484,9 +486,9 @@ func _build_left_panel() -> Control:
 	flv.add_child(fl_sub)
 
 	_fl_coat_opt = OptionButton.new()
-	_fl_coat_opt.add_item("Fell: Reinerbig Blau (FF / F¹F¹ / FᴮFᴮ)", 0)
-	_fl_coat_opt.add_item("Fell: Mischerbig (Ff / F¹F² / FᴮFᴳ)", 1)
-	_fl_coat_opt.add_item("Fell: Reinerbig Gelb (ff / F²F² / FᴳFᴳ)", 2)
+	_fl_coat_opt.add_item("Fell: Reinerbig Blau (FF / F¹F¹ / FBFB)", 0)
+	_fl_coat_opt.add_item("Fell: Mischerbig (Ff / F¹F² / FBFG)", 1)
+	_fl_coat_opt.add_item("Fell: Reinerbig Gelb (ff / F²F² / FGFG)", 2)
 	flv.add_child(_fl_coat_opt)
 
 	_fl_ears_opt = OptionButton.new()
@@ -514,7 +516,7 @@ func _build_left_panel() -> Control:
 	flv.add_child(fl_add_btn)
 
 	var fl_reset_btn := Button.new()
-	fl_reset_btn.text = "↺ Labor-Gehege zurücksetzen"
+	fl_reset_btn.text = "Labor-Gehege zurücksetzen"
 	fl_reset_btn.custom_minimum_size = Vector2(0, 36)
 	fl_reset_btn.pressed.connect(_on_freelab_reset)
 	_freelab_card.add_child(fl_reset_btn)
@@ -578,7 +580,7 @@ func _build_right_panel() -> Control:
 	pbtns.add_child(_profile_btn_e2)
 
 	_profile_btn_pedigree = Button.new()
-	_profile_btn_pedigree.text = "🌳 Stammbaum"
+	_profile_btn_pedigree.text = "Stammbaum"
 	_profile_btn_pedigree.custom_minimum_size = Vector2(0, 36)
 	_profile_btn_pedigree.pressed.connect(_open_pedigree_for_selected)
 	vbox.add_child(_profile_btn_pedigree)
@@ -685,7 +687,7 @@ func _build_breeding_deck() -> Control:
 
 	# Kreuzungsquadrat-Button
 	_btn_punnett = Button.new()
-	_btn_punnett.text = "⊞ Kreuzungsquadrat"
+	_btn_punnett.text = "Kreuzungsquadrat"
 	_btn_punnett.custom_minimum_size = Vector2(165, 44)
 	UITheme.style_primary_button(_btn_punnett, UITheme.ACCENT_BLUE)
 	_btn_punnett.pressed.connect(_on_open_punnett)
@@ -693,7 +695,7 @@ func _build_breeding_deck() -> Control:
 
 	# Züchten!-Button
 	_btn_breed = Button.new()
-	_btn_breed.text = "🥚 Züchten!"
+	_btn_breed.text = "Züchten!"
 	_btn_breed.custom_minimum_size = Vector2(142, 44)
 	UITheme.style_primary_button(_btn_breed, UITheme.ACCENT_GREEN)
 	_btn_breed.pressed.connect(_on_breed_pressed)
@@ -723,7 +725,7 @@ func _make_parent_slot_ui(slot_num: int) -> PanelContainer:
 	row.add_child(lbl)
 
 	var clr := Button.new()
-	clr.text = "✕"
+	clr.text = "X"
 	clr.custom_minimum_size = Vector2(28, 28)
 	clr.pressed.connect(func() -> void:
 		AudioMgr.play_sfx("ui_click")
@@ -803,7 +805,7 @@ func _build_settings_overlay() -> void:
 	v.add_child(_chk_teacher_unlock)
 
 	var cam_btn := Button.new()
-	cam_btn.text = "🎥 Kamera-Ansicht zurücksetzen"
+	cam_btn.text = "Kamera-Ansicht zurücksetzen"
 	cam_btn.custom_minimum_size = Vector2(0, 38)
 	cam_btn.pressed.connect(func() -> void:
 		AudioMgr.play_sfx("ui_click")
@@ -812,7 +814,7 @@ func _build_settings_overlay() -> void:
 	v.add_child(cam_btn)
 
 	var rst_btn := Button.new()
-	rst_btn.text = "🗑 Fortschritt zurücksetzen (z. B. Schul-iPad)"
+	rst_btn.text = "Fortschritt zurücksetzen (z. B. Schul-iPad)"
 	rst_btn.custom_minimum_size = Vector2(0, 38)
 	rst_btn.add_theme_color_override("font_color", UITheme.ACCENT_RED)
 	rst_btn.pressed.connect(func() -> void:
@@ -886,7 +888,7 @@ func _build_complete_overlay() -> void:
 	v.add_child(row)
 
 	var eval_btn := Button.new()
-	eval_btn.text = "📋 Auswertung (PNG)"
+	eval_btn.text = "Auswertung (PNG)"
 	eval_btn.custom_minimum_size = Vector2(170, 42)
 	eval_btn.pressed.connect(func() -> void:
 		_complete_overlay.visible = false
@@ -895,7 +897,7 @@ func _build_complete_overlay() -> void:
 	row.add_child(eval_btn)
 
 	_complete_next_btn = Button.new()
-	_complete_next_btn.text = "Nächster Auftrag →"
+	_complete_next_btn.text = "Nächster Auftrag ->"
 	_complete_next_btn.custom_minimum_size = Vector2(180, 42)
 	UITheme.style_primary_button(_complete_next_btn, UITheme.ACCENT_GREEN)
 	_complete_next_btn.pressed.connect(_on_next_order_clicked)
@@ -943,6 +945,7 @@ func _load_active_order(order_id: String) -> void:
 	selected_creature_id = int(creatures[0]["id"]) if creatures.size() > 0 else -1
 	if _order_hint_lbl:
 		_order_hint_lbl.visible = false
+	stage.clear_all_rigs()
 	_sync_stage()
 
 
@@ -966,6 +969,7 @@ func _load_free_lab(chapter_id: String) -> void:
 	parent_b_id = int(creatures[1]["id"]) if creatures.size() > 1 else -1
 	selected_creature_id = parent_a_id
 	_enforce_stage_limit()
+	stage.clear_all_rigs()
 	_sync_stage()
 
 
@@ -978,7 +982,7 @@ func _save_free_lab_roster() -> void:
 func _on_chapter_clicked(chapter_id: String) -> void:
 	AudioMgr.play_sfx("ui_click")
 	if not campaign.is_chapter_unlocked(chapter_id):
-		_show_toast("🔒 " + campaign.chapter_unlock_hint(chapter_id), 4.5)
+		_show_toast("[Zu] " + campaign.chapter_unlock_hint(chapter_id), 4.5)
 		return
 	if campaign.game_mode == "free_lab":
 		_load_free_lab(chapter_id)
@@ -1294,7 +1298,7 @@ func _show_post_hatch_feedback(batch: Array) -> void:
 
 	if batch.size() == 1:
 		var c: Dictionary = batch[0]
-		_show_toast("🐣 %s ist geschlüpft! (%s)" % [str(c["name"]), GeneticsEngine.phenotype_summary(c["phenotype"], campaign.language_mode)], 3.8)
+		_show_toast("%s ist geschlüpft! (%s)" % [str(c["name"]), GeneticsEngine.phenotype_summary(c["phenotype"], campaign.language_mode)], 3.8)
 	else:
 		var counts: Dictionary = {}
 		for b in batch:
@@ -1303,7 +1307,7 @@ func _show_post_hatch_feedback(batch: Array) -> void:
 		var parts: Array[String] = []
 		for k in counts.keys():
 			parts.append("%d× %s" % [int(counts[k]), str(k)])
-		_show_toast("🐣 %d Nachkommen geschlüpft: %s" % [batch.size(), ", ".join(parts)], 4.5)
+		_show_toast("%d Nachkommen geschlüpft: %s" % [batch.size(), ", ".join(parts)], 4.5)
 
 
 func _show_toast(msg: String, duration: float = 3.5) -> void:
@@ -1369,7 +1373,7 @@ func _on_diagnose_trait(creature_id: int, trait_key: String, guess_homozygous: b
 			evidence = "Alle %d Testkreuzungs-Nachkommen zeigten das starke/dominante Merkmal!" % int(test_info["total"])
 		else:
 			evidence = "%d von %d Nachkommen zeigten das schwache/rezessive Merkmal!" % [int(test_info["rec_count"]), int(test_info["total"])]
-		_show_toast("✓ Richtig entlarvt: %s (%s)" % [pair_str, evidence], 5.2)
+		_show_toast("OK: Richtig entlarvt: %s (%s)" % [pair_str, evidence], 5.2)
 		_sync_stage()
 		_refresh_all_ui()
 		_check_campaign_completion()
@@ -1397,18 +1401,18 @@ func _check_campaign_completion() -> void:
 
 func _show_completion_popup(stars: int, newly_unlocked: bool) -> void:
 	var order_item := campaign.get_order(campaign.active_order_id)
-	_complete_title_lbl.text = "🎉 Auftrag erfüllt!"
-	_complete_stars_lbl.text = "★".repeat(stars) + "☆".repeat(3 - stars)
+	_complete_title_lbl.text = "Auftrag erfüllt!"
+	_complete_stars_lbl.text = "%d / 3 Sterne" % stars
 
-	var reasons: Array[String] = ["✓ Auftragsziel erreicht (+1 ★)"]
+	var reasons: Array[String] = ["OK: Auftragsziel erreicht (+1 Stern)"]
 	if campaign.current_order_used_punnett or campaign.current_order_prediction_hit:
-		reasons.append("✓ Kreuzungsquadrat genutzt / Vorhersage getroffen (+1 ★)")
+		reasons.append("OK: Kreuzungsquadrat genutzt / Vorhersage getroffen (+1 Stern)")
 	else:
-		reasons.append("○ Tipp für +1 ★: Kreuzungsquadrat oder Vorhersage nutzen")
+		reasons.append("- Tipp für +1 *: Kreuzungsquadrat oder Vorhersage nutzen")
 	if stars == 3:
-		reasons.append("✓ Effizient & ohne Voll-Tipp gelöst (+1 ★)")
+		reasons.append("OK: Effizient & ohne Voll-Tipp gelöst (+1 Stern)")
 	if newly_unlocked:
-		reasons.append("\n🔓 Neues Kapitel freigeschaltet! Schau oben in die Kapitelleiste!")
+		reasons.append("\nNeues Kapitel freigeschaltet! Schau oben in die Kapitelleiste!")
 
 	_complete_body_lbl.text = "%s\n\n%s" % [campaign.get_text(order_item, "title"), "\n".join(reasons)]
 
@@ -1442,7 +1446,7 @@ func _on_show_hint() -> void:
 	AudioMgr.play_sfx("ui_click")
 	campaign.current_order_used_hint = true
 	var order_item := campaign.get_order(campaign.active_order_id)
-	_order_hint_lbl.text = "💡 Tipp: " + campaign.get_text(order_item, "hint")
+	_order_hint_lbl.text = "Tipp: " + campaign.get_text(order_item, "hint")
 	_order_hint_lbl.visible = true
 
 
@@ -1522,14 +1526,14 @@ func _refresh_all_ui() -> void:
 
 
 func _refresh_header() -> void:
-	_stars_hdr_lbl.text = "★ %d/%d" % [campaign.get_total_stars(), campaign.get_max_stars()]
+	_stars_hdr_lbl.text = "Sterne: %d/%d" % [campaign.get_total_stars(), campaign.get_max_stars()]
 	for ch in campaign.chapters:
 		var ch_id := str(ch["id"])
 		var b: Button = _chapter_buttons[ch_id]
 		var unlocked := campaign.is_chapter_unlocked(ch_id)
 		var done_n := campaign.get_completed_count_in_chapter(ch_id)
 		var total_n := campaign.get_orders_for_chapter(ch_id).size()
-		var prefix := "" if unlocked else "🔒 "
+		var prefix := "" if unlocked else "[Zu] "
 		b.text = "%s%s (%d/%d)" % [prefix, str(ch["short_title"]), done_n, total_n]
 		UITheme.style_header_pill(b, ch_id == campaign.active_chapter_id, UITheme.ACCENT_BLUE)
 		if not unlocked:
@@ -1541,7 +1545,7 @@ func _refresh_header() -> void:
 	UITheme.style_header_pill(_btn_mode_freelab, campaign.game_mode == "free_lab", UITheme.ACCENT_GREEN)
 	UITheme.style_header_pill(_btn_lang_entdecker, campaign.language_mode == "entdecker", UITheme.ACCENT_GOLD)
 	UITheme.style_header_pill(_btn_lang_forscher, campaign.language_mode == "forscher", UITheme.ACCENT_GOLD)
-	_btn_mute.text = "🔇" if AudioMgr.muted else "🔊"
+	_btn_mute.text = "Ton AUS" if AudioMgr.muted else "Ton AN"
 
 	var active_ch := campaign.get_chapter(campaign.active_chapter_id)
 	_allele_legend_lbl.text = campaign.get_text(active_ch, "allele_legend")
@@ -1562,7 +1566,7 @@ func _refresh_left_panel() -> void:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(36, 36)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.text = "%d%s" % [int(o["number"]), ("★" if stars > 0 else "")]
+		b.text = "%d%s" % [int(o["number"]), ("*" if stars > 0 else "")]
 		b.add_theme_font_size_override("font_size", 12)
 		if oid == campaign.active_order_id:
 			UITheme.style_primary_button(b, UITheme.ACCENT_BLUE)
@@ -1582,11 +1586,11 @@ func _refresh_left_panel() -> void:
 	_customer_name_lbl.text = "%s · %s" % [str(cust.get("name", "")), str(cust.get("place", ""))]
 	_order_title_lbl.text = campaign.get_text(order_item, "title")
 	_order_story_lbl.text = campaign.get_text(order_item, "story")
-	_order_goal_lbl.text = "🎯 Ziel: " + campaign.get_text(order_item, "goal")
+	_order_goal_lbl.text = "Ziel: " + campaign.get_text(order_item, "goal")
 
 	var eval := campaign.evaluate_order_goal(campaign.active_order_id, creatures)
 	var earned := int(campaign.order_stars.get(campaign.active_order_id, 0))
-	var star_tag := ("  (" + "★".repeat(earned) + ")") if earned > 0 else ""
+	var star_tag := ("  (%d/3 Sterne)" % earned) if earned > 0 else ""
 	_order_progress_lbl.text = str(eval["progress_text"]) + star_tag
 
 
@@ -1650,7 +1654,7 @@ func _refresh_profile() -> void:
 	_mystery_diag_panel.visible = not unresolved.is_empty()
 	if not unresolved.is_empty():
 		var mh := Label.new()
-		mh.text = "🔎 Geheimnis-Diagnose (%s)" % str(c["name"])
+		mh.text = "Geheimnis-Diagnose (%s)" % str(c["name"])
 		mh.add_theme_font_size_override("font_size", 13)
 		mh.add_theme_color_override("font_color", UITheme.ACCENT_ORANGE)
 		_mystery_diag_box.add_child(mh)
@@ -1920,6 +1924,16 @@ func _run_smoke_test() -> void:
 	_on_breed_pressed()
 	_on_diagnose_trait(int(creatures[0]["id"]), "coat", false)
 	assert(not GeneticsEngine.is_trait_hidden(creatures[0], "coat"), "Korrekte Diagnose nach Testkreuzung muss enthüllen")
+	# 7. Rig-Signatur-Check über Aufträge 1 -> 2 -> 3 -> 4 (keine alten Farben/Ohren!)
+	_load_active_order("ord_02")
+	var sig2_e2: String = stage._rigs[parent_b_id].visual_signature
+	assert(sig2_e2.begins_with("blue|"), "Auftrag 2 E2 muss blau sein (ist %s)" % sig2_e2)
+	_load_active_order("ord_03")
+	var sig3_e2: String = stage._rigs[parent_b_id].visual_signature
+	assert(sig3_e2.begins_with("yellow|round|"), "Auftrag 3 E2 muss gelb + runde Ohren sein (ist %s)" % sig3_e2)
+	_load_active_order("ord_04")
+	var sig4_c1: String = stage._rigs[int(creatures[0]["id"])].visual_signature
+	assert(sig4_c1.begins_with("yellow|round|"), "Auftrag 4 Honig muss gelb + runde Ohren sein (ist %s)" % sig4_c1)
 	# Save sauber zurücksetzen
 	campaign.reset_all_progress()
 	print("SMOKE_TEST_OK: 12 Aufträge, 3 Kapitel, Archiv-Limit (%d/15), Punnett, Stammbaum, Reflexion, Freies Labor & Testkreuzung bestanden!" % vis_cnt)

@@ -57,7 +57,7 @@ func _build_ui() -> void:
 	hdr.add_child(_header_lbl)
 
 	var close_btn := Button.new()
-	close_btn.text = "✕ Schließen"
+	close_btn.text = "X Schließen"
 	close_btn.custom_minimum_size = Vector2(110, 36)
 	close_btn.pressed.connect(func() -> void:
 		AudioMgr.play_sfx("ui_click")
@@ -139,7 +139,7 @@ func _build_ui() -> void:
 	foot.add_child(_export_status_lbl)
 
 	var save_btn := Button.new()
-	save_btn.text = "📷 Als Bild speichern (PNG)"
+	save_btn.text = "Als Bild speichern (PNG)"
 	save_btn.custom_minimum_size = Vector2(215, 42)
 	UITheme.style_primary_button(save_btn, UITheme.ACCENT_GREEN)
 	save_btn.pressed.connect(_on_export_png)
@@ -158,10 +158,10 @@ func open_reflection(
 	var ch_title := campaign.get_text(ch, "title")
 	_header_lbl.text = "Auswertung – %s" % ch_title
 
-	var stars_str := "★ %d / %d Sterne gesammelt" % [campaign.get_total_stars(), campaign.get_max_stars()]
+	var stars_str := "%d / %d Sterne gesammelt" % [campaign.get_total_stars(), campaign.get_max_stars()]
 	var pred_str := "Vorhersage-Treffer: %d / %d" % [campaign.correct_predictions, campaign.total_predictions]
 	if highlight_banner != "":
-		_stats_lbl.text = "%s\n%s  ·  %s" % [highlight_banner, stars_str, pred_str]
+		_stats_lbl.text = "%s\n%s · %s" % [highlight_banner, stars_str, pred_str]
 	else:
 		_stats_lbl.text = "%s\n%s" % [stars_str, pred_str]
 

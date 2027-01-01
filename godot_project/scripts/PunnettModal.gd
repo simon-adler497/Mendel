@@ -69,7 +69,7 @@ func _build_ui() -> void:
 	hdr.add_child(_title_lbl)
 
 	var close_btn := Button.new()
-	close_btn.text = "✕ Schließen"
+	close_btn.text = "X Schließen"
 	close_btn.custom_minimum_size = Vector2(108, 36)
 	close_btn.pressed.connect(func() -> void:
 		AudioMgr.play_sfx("ui_click")
@@ -133,7 +133,7 @@ func _build_ui() -> void:
 	foot.add_child(fill_headers_btn)
 
 	var check_btn := Button.new()
-	check_btn.text = "✓ Lösung prüfen"
+	check_btn.text = "OK: Lösung prüfen"
 	check_btn.custom_minimum_size = Vector2(150, 40)
 	UITheme.style_primary_button(check_btn, UITheme.ACCENT_GREEN)
 	check_btn.pressed.connect(_check_solution)
@@ -391,11 +391,11 @@ func _preview_from_label(geno_label: String) -> Dictionary:
 				return _style_for_pheno(cell["phenotype"])
 	# Fallback für Monohybrid-Zusatzoptionen
 	var coat := "blue"
-	if geno_label.contains("ff") or geno_label.contains("F²F²") or geno_label.contains("FᴳFᴳ"):
+	if geno_label.contains("ff") or geno_label.contains("F²F²") or geno_label.contains("FGFG"):
 		coat = "yellow"
 	elif geno_label.contains("F¹F²"):
 		coat = "green"
-	elif geno_label.contains("FᴮFᴳ"):
+	elif geno_label.contains("FBFG"):
 		coat = "spotted"
 	var ears := "round" if geno_label.contains("oo") else "pointy"
 	var tail := "smooth" if geno_label.contains("ss") else "bushy"
@@ -504,7 +504,7 @@ func _show_distribution_summary() -> void:
 		else:
 			parts.append("[b]%s[/b]: %d/%d (%d %%)" % [readable, cnt, total, pct])
 	var prefix := "[b]Theoretische Verteilung:[/b] " if _lang_mode == "forscher" else "[b]Erwartete Verteilung:[/b] "
-	_result_lbl.text = prefix + "  ·  ".join(parts)
+	_result_lbl.text = prefix + " · ".join(parts)
 
 
 func _format_pheno_key(pkey: String) -> String:

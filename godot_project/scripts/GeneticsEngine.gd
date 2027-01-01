@@ -152,7 +152,7 @@ static func format_allele(trait_key: String, allele: String, chapter_mode: Strin
 			CHAPTER_INTERMEDIATE:
 				return "F¹" if allele == "F" else "F²"
 			CHAPTER_CODOMINANT:
-				return "Fᴮ" if allele == "F" else "Fᴳ"
+				return "FB" if allele == "F" else "FG"
 			_:
 				return allele
 	return allele
@@ -216,13 +216,8 @@ static func coat_short_label(coat_key: String) -> String:
 		_: return coat_key
 
 
-static func coat_symbol(coat_key: String) -> String:
-	match coat_key:
-		"blue": return "●"
-		"yellow": return "★"
-		"green": return "◆"
-		"spotted": return "◐"
-		_: return "●"
+static func coat_symbol(_coat_key: String) -> String:
+	return ""
 
 
 static func coat_color(coat_key: String) -> Color:
@@ -238,25 +233,22 @@ static func ears_label(ears_key: String) -> String:
 	return "Spitze Ohren" if ears_key == "pointy" else "Runde Ohren"
 
 
-static func ears_symbol(ears_key: String) -> String:
-	return "▲" if ears_key == "pointy" else "◯"
+static func ears_symbol(_ears_key: String) -> String:
+	return ""
 
 
 static func tail_label(tail_key: String) -> String:
 	return "Buschiger Schwanz" if tail_key == "bushy" else "Glatter Schwanz"
 
 
-static func tail_symbol(tail_key: String) -> String:
-	return "✿" if tail_key == "bushy" else "—"
+static func tail_symbol(_tail_key: String) -> String:
+	return ""
 
 
 static func phenotype_summary(pheno: Dictionary, _lang_mode: String = "entdecker") -> String:
-	return "%s %s · %s %s · %s %s" % [
-		coat_symbol(pheno["coat"]),
+	return "%s · %s · %s" % [
 		coat_short_label(pheno["coat"]),
-		ears_symbol(pheno["ears"]),
 		ears_label(pheno["ears"]),
-		tail_symbol(pheno["tail"]),
 		tail_label(pheno["tail"]),
 	]
 

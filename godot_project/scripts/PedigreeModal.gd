@@ -42,14 +42,14 @@ func _build_ui() -> void:
 	var hdr := HBoxContainer.new()
 	vbox.add_child(hdr)
 	_title_lbl = Label.new()
-	_title_lbl.text = "Stammbaum (P → F1 → F2)"
+	_title_lbl.text = "Stammbaum (P -> F1 -> F2)"
 	_title_lbl.add_theme_font_size_override("font_size", 20)
 	_title_lbl.add_theme_color_override("font_color", UITheme.ACCENT_BLUE)
 	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(_title_lbl)
 
 	var close_btn := Button.new()
-	close_btn.text = "✕ Schließen"
+	close_btn.text = "X Schließen"
 	close_btn.custom_minimum_size = Vector2(110, 36)
 	close_btn.pressed.connect(func() -> void:
 		AudioMgr.play_sfx("ui_click")
@@ -113,7 +113,7 @@ func open_for_creature(creature_id: int, all_creatures_dict: Dictionary, lang_mo
 
 	_skip_banner.visible = not skips.is_empty()
 	if not skips.is_empty():
-		_skip_lbl.text = "✨ " + skips[0]
+		_skip_lbl.text = "" + skips[0]
 
 	_canvas.set_pedigree(creature_id, all_creatures_dict, skipped_node_ids)
 	visible = true

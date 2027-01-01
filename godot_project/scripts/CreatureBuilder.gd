@@ -1,8 +1,8 @@
 class_name CreatureBuilder
 extends RefCounted
 ## Baut modulare 3D-Plüsch-Monster (CreatureRig) aus den Blender-GLB-Teilen zusammen
-## und wendet den Plüsch-/Muster-ShaderMaterial (Einfarbig, Intermediär, Kodominant)
-## auf alle Oberflächen mit 'fur_material' an.
+## und wendet den samtigen Plüsch-/Muster-ShaderMaterial einheitlich auf alle
+## Oberflächen mit 'fur_material' an (inkl. eingebetteter Noise-Normal-Map).
 
 const BODY_PATH := "res://assets/models/creature_body.glb"
 const EARS_POINTY_PATH := "res://assets/models/ears_pointy.glb"
@@ -27,9 +27,20 @@ static func _get_fur_shader() -> Shader:
 	return _fur_shader
 
 
+static func get_visual_signature(creature_data: Dictionary) -> String:
+	var p: Dictionary = creature_data.get("phenotype", {})
+	return "%s|%s|%s|%.2f" % [
+		str(p.get("coat", "")),
+		str(p.get("ears", "")),
+		str(p.get("tail", "")),
+		float(creature_data.get("spot_seed", 0.0)),
+	]
+
+
 static func build_creature_rig(creature_data: Dictionary) -> CreatureRig:
 	var rig := CreatureRig.new()
 	rig.name = "Creature_%d" % int(creature_data["id"])
+	rig.visual_signature = get_visual_signature(creature_data)
 
 	var pivot := Node3D.new()
 	pivot.name = "BodyPivot"
@@ -37,8 +48,7 @@ static func build_creature_rig(creature_data: Dictionary) -> CreatureRig:
 	rig.body_pivot = pivot
 
 	# 1. Grundkörper laden
-	var body_scene := _get_scene(BODY_PATH)
-	var body_inst := body_scene.instantiate()
+	var body_inst := _get_scene(BODY_PATH).instantiate()
 	pivot.add_child(body_inst)
 
 	var socket_ears: Node3D = body_inst.find_child("socket_ears", true, false)
@@ -66,8 +76,9 @@ static func build_creature_rig(creature_data: Dictionary) -> CreatureRig:
 		pivot.add_child(tail_inst)
 	rig.tail_node = tail_inst
 
-	# 4. Plüsch-/Muster-Shader auf alle 'fur_material'-Flächen anwenden
-	var fur_mat := _create_fur_shader_material(creature_data)
+	# 4. Eingebettete samtige Normal-Map aus dem Körper-GLB auslesen und einheitlich teilen
+	var shared_normal_tex: Texture2D = _find_fur_normal_texture(body_inst)
+	var fur_mat := _create_fur_shader_material(creature_data, shared_normal_tex)
 	rig.fur_shader_mat = fur_mat
 	_apply_fur_material_recursive(pivot, fur_mat)
 
@@ -76,7 +87,24 @@ static func build_creature_rig(creature_data: Dictionary) -> CreatureRig:
 	return rig
 
 
-static func _create_fur_shader_material(creature_data: Dictionary) -> ShaderMaterial:
+static func _find_fur_normal_texture(node: Node) -> Texture2D:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for idx in range(mi.mesh.get_surface_count()):
+				var orig := mi.mesh.surface_get_material(idx)
+				if orig is BaseMaterial3D and orig.resource_name.begins_with("fur_material"):
+					var bm := orig as BaseMaterial3D
+					if bm.normal_texture != null:
+						return bm.normal_texture
+	for ch in node.get_children():
+		var found := _find_fur_normal_texture(ch)
+		if found != null:
+			return found
+	return null
+
+
+static func _create_fur_shader_material(creature_data: Dictionary, normal_tex: Texture2D) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = _get_fur_shader()
 	var coat: String = str(creature_data["phenotype"]["coat"])
@@ -85,6 +113,11 @@ static func _create_fur_shader_material(creature_data: Dictionary) -> ShaderMate
 	mat.set_shader_parameter("color_intermediate", GeneticsEngine.COLOR_GREEN)
 	mat.set_shader_parameter("spot_seed", float(creature_data.get("spot_seed", 1.0)))
 	mat.set_shader_parameter("highlight_boost", 0.0)
+	if normal_tex != null:
+		mat.set_shader_parameter("has_normal_map", true)
+		mat.set_shader_parameter("velvet_normal_map", normal_tex)
+	else:
+		mat.set_shader_parameter("has_normal_map", false)
 
 	match coat:
 		"blue":

@@ -98,8 +98,8 @@ func _draw() -> void:
 			draw_rect(ar, col.darkened(0.35), false, 1.2)
 			draw_string(font, Vector2(ar.position.x - 4, ar.position.y - 3), "%d%%" % int(round(act_val * 100.0)), HORIZONTAL_ALIGNMENT_CENTER, bar_w + 8, 9, UITheme.TEXT_DARK)
 
-		# Beschriftung unten mit Symbol-Badge
-		var lbl := "%s %s" % [str(cat.get("symbol", "")), str(cat.get("label", ""))]
+		# Beschriftung unten
+		var lbl := str(cat.get("label", ""))
 		draw_string(font, Vector2(gx - group_w * 0.48, h - 13), lbl, HORIZONTAL_ALIGNMENT_CENTER, group_w * 0.96, 10, UITheme.TEXT_DARK)
 		if sample_n > 0:
 			draw_string(font, Vector2(gx - group_w * 0.48, h - 2), "(%d)" % int(cat.get("count", 0)), HORIZONTAL_ALIGNMENT_CENTER, group_w * 0.96, 9, UITheme.TEXT_MUTED)
