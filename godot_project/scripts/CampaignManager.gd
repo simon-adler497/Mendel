@@ -142,6 +142,13 @@ func get_text(dict: Dictionary, base_key: String) -> String:
 	return str(dict.get("%s_entdecker" % base_key, ""))
 
 
+func is_punnett_required_for_active_order() -> bool:
+	if game_mode != "campaign":
+		return false
+	var order_item := get_order(active_order_id)
+	return bool(order_item.get("punnett_required", false))
+
+
 func reset_order_tracking() -> void:
 	current_order_breedings = 0
 	current_order_used_punnett = false

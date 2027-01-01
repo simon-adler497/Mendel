@@ -58,6 +58,7 @@ var _customer_name_lbl: Label
 var _order_title_lbl: Label
 var _order_story_lbl: Label
 var _order_goal_lbl: Label
+var _order_checklist_lbl: RichTextLabel
 var _order_progress_lbl: Label
 var _order_hint_lbl: Label
 var _allele_legend_lbl: Label
@@ -78,6 +79,8 @@ var _profile_btn_pedigree: Button
 var _mystery_diag_panel: PanelContainer
 var _mystery_diag_box: VBoxContainer
 var _graph_renderer: GraphRenderer
+var _live_punnett_panel: PanelContainer
+var _live_punnett_box: VBoxContainer
 var _stats_trait_btns: Dictionary = {}
 var _archive_list: VBoxContainer
 var _archive_count_lbl: Label
@@ -505,6 +508,12 @@ func _build_left_panel() -> Control:
 	_order_goal_lbl.add_theme_font_size_override("font_size", 13)
 	gv.add_child(_order_goal_lbl)
 
+	_order_checklist_lbl = RichTextLabel.new()
+	_order_checklist_lbl.bbcode_enabled = true
+	_order_checklist_lbl.fit_content = true
+	_order_checklist_lbl.add_theme_font_size_override("normal_font_size", 12)
+	gv.add_child(_order_checklist_lbl)
+
 	_order_progress_lbl = Label.new()
 	_order_progress_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_order_progress_lbl.add_theme_font_size_override("font_size", 12)
@@ -743,6 +752,15 @@ func _build_right_panel() -> Control:
 	_graph_renderer = GraphRenderer.new()
 	_graph_renderer.custom_minimum_size = Vector2(248, 198)
 	stats_v.add_child(_graph_renderer)
+
+	# Live-Zähler-Übersicht (Theorie vs. tatsächlich gezüchtet pro Phänotyp)
+	_live_punnett_panel = PanelContainer.new()
+	_live_punnett_panel.visible = false
+	_live_punnett_panel.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.95, 0.98, 0.95), UITheme.ACCENT_GREEN, 10, 1, 10, 8))
+	_live_punnett_box = VBoxContainer.new()
+	_live_punnett_box.add_theme_constant_override("separation", 4)
+	_live_punnett_panel.add_child(_live_punnett_box)
+	stats_v.add_child(_live_punnett_panel)
 
 	# --- TAB 3: GEHEGE (Liste & Archiv) ---
 	var gehege_v := VBoxContainer.new()
@@ -1394,16 +1412,32 @@ func _on_open_punnett() -> void:
 		_show_toast("Wähle zuerst Elternteil 1 und Elternteil 2 aus!")
 		return
 	AudioMgr.play_sfx("select_pop")
-	var ftraits := ["coat"]
-	if campaign.game_mode == "campaign":
-		var order_item := campaign.get_order(campaign.active_order_id)
-		ftraits = order_item.get("focus_traits", ["coat"])
-	_punnett_modal.open_for_parents(pa, pb, campaign.active_chapter_id, campaign.language_mode, ftraits)
+	var ftraits := _get_active_traits()
+	var matching_kids := _get_offspring_for_parents(parent_a_id, parent_b_id)
+	_punnett_modal.open_for_parents(pa, pb, campaign.active_chapter_id, campaign.language_mode, ftraits, matching_kids)
 	_sync_camera_block()
 
 
+func _get_offspring_for_parents(pa_id: int, pb_id: int) -> Array:
+	var list: Array = []
+	for c in creatures:
+		if int(c.get("gen_num", 0)) < 1:
+			continue
+		var cpa := int(c.get("parent_a_id", -1))
+		var cpb := int(c.get("parent_b_id", -1))
+		if (cpa == pa_id and cpb == pb_id) or (cpa == pb_id and cpb == pa_id):
+			list.append(c)
+	return list
+
+
 func _on_punnett_completed() -> void:
+	var was_locked := campaign.is_punnett_required_for_active_order() and not campaign.current_order_used_punnett
 	campaign.current_order_used_punnett = true
+	_refresh_left_panel()
+	_refresh_breeding_deck()
+	_refresh_graph()
+	if was_locked:
+		_show_toast("Schritt 1 erledigt! Züchten ist jetzt freigeschaltet – teste dein Quadrat live!", 4.8)
 
 
 func _on_breed_pressed() -> void:
@@ -1417,6 +1451,13 @@ func _on_breed_pressed() -> void:
 		return
 	if int(pa["id"]) == int(pb["id"]):
 		_show_toast("Bitte wähle zwei verschiedene Tiere als Eltern aus!")
+		return
+
+	# Pflicht-Schritt 1 bei Schlüsselaufträgen (1, 2, 7, 8, 10, 11): Erst Kreuzungsquadrat lösen!
+	if campaign.is_punnett_required_for_active_order() and not campaign.current_order_used_punnett:
+		AudioMgr.play_sfx("select_pop")
+		_show_toast("Schritt 1: Löse zuerst das Kreuzungsquadrat für E1 x E2!", 4.2)
+		_on_open_punnett()
 		return
 
 	# Vorhersage-Frage (einmal pro neuer Eltern-Kombination, sofern aktiviert)
@@ -1884,6 +1925,15 @@ func _refresh_left_panel() -> void:
 	var star_tag := ("  (%d/3 Sterne)" % earned) if earned > 0 else ""
 	_order_progress_lbl.text = str(eval["progress_text"]) + star_tag
 
+	# 2-Schritt-Checkliste (Erst planen, dann züchten!)
+	var req_p := campaign.is_punnett_required_for_active_order()
+	var s1_done := campaign.current_order_used_punnett
+	var s2_done := bool(eval["completed"])
+	var s1_tag := "(Pflicht)" if req_p else "(Bonus +1 Stern)"
+	var s1_mark := "[color=#2F9E68][b][OK][/b][/color]" if s1_done else ("[color=#D97706][b][ ][/b][/color]" if req_p else "[color=#64748B][ ][/color]")
+	var s2_mark := "[color=#2F9E68][b][OK][/b][/color]" if s2_done else "[color=#64748B][ ][/color]"
+	_order_checklist_lbl.text = "%s Schritt 1: Kreuzungsquadrat %s\n%s Schritt 2: Ziel im Gehege nachweisen" % [s1_mark, s1_tag, s2_mark]
+
 
 func _refresh_profile() -> void:
 	for ch in _profile_swatch_host.get_children():
@@ -2002,8 +2052,17 @@ func _refresh_breeding_deck() -> void:
 			b.remove_theme_color_override("font_hover_color")
 
 	var is_breed_ready := (not _get_creature_by_id(parent_a_id).is_empty()) and (not _get_creature_by_id(parent_b_id).is_empty()) and (parent_a_id != parent_b_id)
+	var needs_punnett := is_breed_ready and campaign.is_punnett_required_for_active_order() and not campaign.current_order_used_punnett
 	_btn_punnett.disabled = not is_breed_ready
 	_btn_breed.disabled = (not is_breed_ready) or stage.is_hatching()
+	if needs_punnett:
+		_btn_breed.text = "Erst Quadrat!"
+		UITheme.style_primary_button(_btn_breed, UITheme.ACCENT_ORANGE)
+		UITheme.style_primary_button(_btn_punnett, UITheme.ACCENT_GOLD)
+	else:
+		_btn_breed.text = "Züchten!"
+		UITheme.style_primary_button(_btn_breed, UITheme.ACCENT_GREEN)
+		UITheme.style_primary_button(_btn_punnett, UITheme.ACCENT_BLUE)
 
 
 func _update_slot_ui(slot_num: int, c: Dictionary, sw_host: Control, lbl: Label) -> void:
@@ -2118,6 +2177,31 @@ func _refresh_graph() -> void:
 	var t_title := "Fellfarbe: Theorie vs. Realität" if stats_trait == "coat" else ("Ohren: Theorie vs. Realität" if stats_trait == "ears" else "Schwanz: Theorie vs. Realität")
 	_graph_renderer.set_data(gdata["cats"], int(gdata["n"]), t_title, bool(gdata["has_exp"]))
 
+	# Live-Zähler-Karte (Theorie vs. gezüchtete Nachkommen) im Statistik-Tab aktualisieren
+	if _live_punnett_panel != null and _live_punnett_box != null:
+		for ch in _live_punnett_box.get_children():
+			ch.queue_free()
+		var show_live: bool = bool(gdata["has_exp"]) and (campaign.current_order_used_punnett or campaign.game_mode == "free_lab")
+		_live_punnett_panel.visible = show_live
+		if show_live:
+			var lh := Label.new()
+			lh.text = "Live-Quadrat-Zähler (n = %d)" % int(gdata["n"])
+			lh.add_theme_font_size_override("font_size", 12)
+			lh.add_theme_color_override("font_color", UITheme.ACCENT_GREEN)
+			_live_punnett_box.add_child(lh)
+			for cat in gdata["cats"]:
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 6)
+				if stats_trait == "coat":
+					row.add_child(UITheme.make_coat_swatch(str(cat["key"]), Vector2(14, 14)))
+				var rl := Label.new()
+				var exp_pct := int(round(float(cat["expected"]) * 100.0))
+				var cnt_n := int(cat["count"])
+				rl.text = "%s: Theorie %d%%  |  Gezüchtet: x%d" % [str(cat["label"]), exp_pct, cnt_n]
+				rl.add_theme_font_size_override("font_size", 11)
+				row.add_child(rl)
+				_live_punnett_box.add_child(row)
+
 
 func _refresh_archive_list() -> void:
 	for ch in _archive_list.get_children():
@@ -2192,10 +2276,16 @@ func _run_smoke_test() -> void:
 	_teacher_pw_edit.text = "EAGLE"
 	_submit_teacher_password()
 	assert(campaign.teacher_unlock_all, "Passwort EAGLE muss alle Kapitel freischalten")
-	# 4. Performance-Schutz bei +20 Schnellzucht (42 Tiere -> max 15 auf Bühne)
+	# 4. Pflicht-Quadrat & Performance-Schutz bei +20 Schnellzucht (Auftrag 2)
 	_load_active_order("ord_02")
 	campaign.predictions_enabled = false
 	litter_size = 20
+	# Ohne gelöstes Quadrat darf Auftrag 2 noch nicht züchten (öffnet stattdessen das Quadrat!)
+	_on_breed_pressed()
+	assert(creatures.size() == 2 and _punnett_modal.visible, "Pflicht-Quadrat muss Züchten blockieren und Modal öffnen")
+	_punnett_modal._auto_fill_all()
+	_punnett_modal.visible = false
+	# Jetzt ist Schritt 1 erledigt -> 2x +20 züchten!
 	_on_breed_pressed()
 	_on_breed_pressed()
 	assert(creatures.size() == 42, "Nach 2x +20 müssen 42 Tiere existieren")
