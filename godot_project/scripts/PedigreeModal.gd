@@ -85,13 +85,13 @@ func _build_ui() -> void:
 	vbox.add_child(_canvas)
 
 
-func open_for_creature(creature_id: int, all_creatures_dict: Dictionary, lang_mode: String) -> void:
+func open_for_creature(creature_id: int, all_creatures_dict: Dictionary, _lang_mode: String, visible_traits: Array = ["coat", "ears", "tail"]) -> void:
 	if not all_creatures_dict.has(creature_id):
 		return
 	var focus: Dictionary = all_creatures_dict[creature_id]
 	_title_lbl.text = "Stammbaum von %s (%s)" % [str(focus["name"]), str(focus["generation"])]
 
-	# Prüfen auf Generationen-Übersprung (rezessives Merkmal taucht trotz dominanter Eltern wieder auf!)
+	# Prüfen auf Generationen-Übersprung (nur für sichtbare Merkmale des Auftrags!)
 	var skips: Array[String] = []
 	var check_ids: Array[int] = [creature_id]
 	var pa_id := int(focus.get("parent_a_id", -1))
@@ -101,21 +101,18 @@ func open_for_creature(creature_id: int, all_creatures_dict: Dictionary, lang_mo
 
 	var skipped_node_ids: Dictionary = {}
 	for cid in check_ids:
-		for tk in ["coat", "ears", "tail"]:
-			if GeneticsEngine.has_recessive_skip(cid, all_creatures_dict, tk):
+		for tk in visible_traits:
+			if GeneticsEngine.has_recessive_skip(cid, all_creatures_dict, str(tk)):
 				skipped_node_ids[cid] = true
 				var tname := "Gelbes Fell" if tk == "coat" else ("Runde Ohren" if tk == "ears" else "Glatter Schwanz")
 				var cname := str(all_creatures_dict[cid]["name"])
-				if lang_mode == "entdecker":
-					skips.append("%s zeigt „%s“ – obwohl beide Eltern das starke Merkmal hatten! Das schwache Merkmal hat eine Generation übersprungen." % [cname, tname])
-				else:
-					skips.append("Generationen-Übersprung erkannt bei %s: Rezessiver Phänotyp „%s“ aus zwei heterozygoten Konduktor-Eltern!" % [cname, tname])
+				skips.append("Generationen-Übersprung erkannt bei %s: Rezessiver Phänotyp „%s“ aus zwei heterozygoten Konduktor-Eltern!" % [cname, tname])
 
 	_skip_banner.visible = not skips.is_empty()
 	if not skips.is_empty():
-		_skip_lbl.text = "" + skips[0]
+		_skip_lbl.text = skips[0]
 
-	_canvas.set_pedigree(creature_id, all_creatures_dict, skipped_node_ids)
+	_canvas.set_pedigree(creature_id, all_creatures_dict, skipped_node_ids, visible_traits)
 	visible = true
 
 
@@ -125,12 +122,14 @@ class PedigreeCanvas extends Control:
 	var _focus_id: int = -1
 	var _all: Dictionary = {}
 	var _skipped_ids: Dictionary = {}
+	var _visible_traits: Array = ["coat", "ears", "tail"]
 	var _rects: Array = [] # [{id, rect, creature, role}]
 
-	func set_pedigree(focus_id: int, all_dict: Dictionary, skipped_ids: Dictionary) -> void:
+	func set_pedigree(focus_id: int, all_dict: Dictionary, skipped_ids: Dictionary, visible_traits: Array = ["coat", "ears", "tail"]) -> void:
 		_focus_id = focus_id
 		_all = all_dict
 		_skipped_ids = skipped_ids
+		_visible_traits = visible_traits
 		queue_redraw()
 
 	func _gui_input(event: InputEvent) -> void:
@@ -243,17 +242,19 @@ class PedigreeCanvas extends Control:
 		# Name + Generation
 		var title := "%s (%s)" % [str(cdata["name"]), str(cdata["generation"])]
 		draw_string(font, Vector2(rect.position.x + 36, rect.position.y + 22), title, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 42, 12, UITheme.TEXT_DARK)
-		# Genotyp (respektiert F?)
-		var gtxt := GeneticsEngine.format_creature_genotype(cdata)
+		# Genotyp (nur sichtbare Merkmale, respektiert F?)
+		var gtxt := GeneticsEngine.format_creature_genotype(cdata, _visible_traits)
 		draw_string(font, Vector2(rect.position.x + 36, rect.position.y + 39), gtxt, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 42, 11, UITheme.ACCENT_BLUE)
-		# Phänotyp-Symbole
+		# Phänotyp (nur sichtbare Merkmale)
 		var pheno: Dictionary = cdata["phenotype"]
-		var ptxt := "%s %s · %s · %s" % [
-			GeneticsEngine.coat_symbol(coat),
-			GeneticsEngine.coat_short_label(coat),
-			GeneticsEngine.ears_symbol(str(pheno["ears"])),
-			GeneticsEngine.tail_symbol(str(pheno["tail"])),
-		]
+		var pp: Array[String] = []
+		if _visible_traits.has("coat"):
+			pp.append(GeneticsEngine.coat_short_label(coat))
+		if _visible_traits.has("ears"):
+			pp.append("Spitz" if str(pheno["ears"]) == "pointy" else "Rund")
+		if _visible_traits.has("tail"):
+			pp.append("Buschig" if str(pheno["tail"]) == "bushy" else "Glatt")
+		var ptxt := " · ".join(pp)
 		draw_string(font, Vector2(rect.position.x + 8, rect.position.y + 60), ptxt, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 16, 11, UITheme.TEXT_MUTED)
 
 		_rects.append({"id": cid, "rect": rect})

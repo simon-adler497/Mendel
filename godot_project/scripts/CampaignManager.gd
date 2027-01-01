@@ -15,6 +15,7 @@ var orders: Array = []
 var language_mode: String = "forscher" # Nur noch Forscher-Modus aktiv
 var predictions_enabled: bool = true
 var teacher_unlock_all: bool = false
+var has_completed_tutorial: bool = false
 var order_stars: Dictionary = {} # order_id -> int (1..3)
 var reflection_notes: Dictionary = {} # chapter_id -> Array[String]
 var total_predictions: int = 0
@@ -269,6 +270,7 @@ func save_state() -> void:
 		"language_mode": language_mode,
 		"predictions_enabled": predictions_enabled,
 		"teacher_unlock_all": teacher_unlock_all,
+		"has_completed_tutorial": has_completed_tutorial,
 		"order_stars": order_stars,
 		"reflection_notes": reflection_notes,
 		"total_predictions": total_predictions,
@@ -293,6 +295,7 @@ func load_save() -> void:
 	language_mode = "forscher"
 	predictions_enabled = bool(parsed.get("predictions_enabled", true))
 	teacher_unlock_all = bool(parsed.get("teacher_unlock_all", false))
+	has_completed_tutorial = bool(parsed.get("has_completed_tutorial", false))
 	order_stars = parsed.get("order_stars", {})
 	reflection_notes = parsed.get("reflection_notes", {})
 	total_predictions = int(parsed.get("total_predictions", 0))
@@ -309,6 +312,7 @@ func reset_all_progress() -> void:
 	total_predictions = 0
 	correct_predictions = 0
 	teacher_unlock_all = false
+	has_completed_tutorial = false
 	active_chapter_id = GeneticsEngine.CHAPTER_DOM_REC
 	active_order_id = "ord_01"
 	reset_order_tracking()

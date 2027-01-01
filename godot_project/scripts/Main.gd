@@ -20,11 +20,34 @@ var pending_prediction_result: Dictionary = {}
 # UI-Referenzen
 var _ui_root: Control
 var _chapter_buttons: Dictionary = {}
+var _chapter_lock_icons: Dictionary = {}
 var _btn_mode_campaign: Button
 var _btn_mode_freelab: Button
 var _btn_mute: Button
+var _mute_icon: UITheme.VectorIconControl
 var _btn_settings: Button
 var _stars_hdr_lbl: Label
+
+# Einklappbare Sidebars & Info-Popover
+var _left_sidebar_host: Control
+var _left_panel: Control
+var _left_collapsed: bool = false
+var _left_toggle_icon: UITheme.VectorIconControl
+var _right_sidebar_host: Control
+var _right_panel: Control
+var _right_collapsed: bool = false
+var _right_toggle_icon: UITheme.VectorIconControl
+var _legend_popover: PanelContainer
+var _breeding_deck: Control
+var _center_3d_space: Control
+
+# Rechte Sidebar Tabs
+var _active_right_tab: String = "tier" # "tier" | "stats" | "gehege"
+var _right_tab_btns: Dictionary = {}
+var _right_tab_views: Dictionary = {}
+
+# Tutorial
+var _tutorial_overlay: TutorialOverlay
 
 # Linke Spalte (Auftrag / Freies Labor)
 var _order_selector_box: HBoxContainer
@@ -108,6 +131,8 @@ func _ready() -> void:
 	_refresh_all_ui()
 	if OS.get_cmdline_user_args().has("--smoke-test"):
 		call_deferred("_run_smoke_test")
+	elif not campaign.has_completed_tutorial:
+		call_deferred("_start_tutorial_tour")
 
 
 func _process(delta: float) -> void:
@@ -149,9 +174,34 @@ func _build_ui() -> void:
 	main_vbox.add_child(mid_hbox)
 
 	var left_pad := MarginContainer.new()
-	left_pad.add_theme_constant_override("margin_left", 8)
+	left_pad.add_theme_constant_override("margin_left", 6)
 	left_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left_pad.add_child(_build_left_panel())
+	_left_sidebar_host = HBoxContainer.new()
+	(_left_sidebar_host as HBoxContainer).add_theme_constant_override("separation", 3)
+	_left_sidebar_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_left_panel = _build_left_panel()
+	_left_sidebar_host.add_child(_left_panel)
+
+	var l_tog_wrap := VBoxContainer.new()
+	l_tog_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	l_tog_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l_tog := Button.new()
+	l_tog.custom_minimum_size = Vector2(26, 56)
+	l_tog.tooltip_text = "Aufträge ein-/ausklappen"
+	l_tog.add_theme_stylebox_override("normal", UITheme.make_box(Color(0.98, 0.98, 0.97, 0.92), UITheme.BORDER_SOFT, 8, 1, 2, 2))
+	_left_toggle_icon = UITheme.make_vector_icon("chevron_left", UITheme.ACCENT_BLUE, Vector2(16, 16))
+	_left_toggle_icon.set_anchors_preset(Control.PRESET_CENTER)
+	_left_toggle_icon.position = Vector2(5, 20)
+	l_tog.add_child(_left_toggle_icon)
+	l_tog.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		_left_collapsed = not _left_collapsed
+		_left_panel.visible = not _left_collapsed
+		_left_toggle_icon.set_icon("chevron_right" if _left_collapsed else "chevron_left")
+	)
+	l_tog_wrap.add_child(l_tog)
+	_left_sidebar_host.add_child(l_tog_wrap)
+	left_pad.add_child(_left_sidebar_host)
 	mid_hbox.add_child(left_pad)
 
 	# Transparenter Mittelbereich (leitet Klicks & Drag an 3D-OrbitCamera durch!)
@@ -161,22 +211,48 @@ func _build_ui() -> void:
 	center_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid_hbox.add_child(center_col)
 
-	# Oben in der Mitte: Kompakte Allel-Legende
-	var leg_panel := PanelContainer.new()
-	leg_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	leg_panel.add_theme_stylebox_override("panel", UITheme.make_box(Color(1, 1, 1, 0.84), UITheme.BORDER_SOFT, 10, 1, 10, 5))
+	# Oben in der Mitte: Kompakter Info-Button "i Merkmale" + aufklappbares Popover
+	var leg_top_row := HBoxContainer.new()
+	leg_top_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	leg_top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center_col.add_child(leg_top_row)
+
+	var leg_btn := Button.new()
+	leg_btn.text = "   Merkmale"
+	leg_btn.custom_minimum_size = Vector2(118, 30)
+	leg_btn.add_theme_font_size_override("font_size", 12)
+	leg_btn.add_theme_stylebox_override("normal", UITheme.make_box(Color(1, 1, 1, 0.90), UITheme.BORDER_SOFT, 14, 1, 10, 4))
+	var info_ic := UITheme.make_vector_icon("info", UITheme.ACCENT_BLUE, Vector2(15, 15))
+	info_ic.position = Vector2(10, 7)
+	leg_btn.add_child(info_ic)
+	leg_btn.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		_legend_popover.visible = not _legend_popover.visible
+	)
+	leg_btn.mouse_entered.connect(func() -> void:
+		_legend_popover.visible = true
+	)
+	leg_top_row.add_child(leg_btn)
+
+	_legend_popover = PanelContainer.new()
+	_legend_popover.visible = false
+	_legend_popover.mouse_filter = Control.MOUSE_FILTER_STOP
+	_legend_popover.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.99, 0.99, 0.98, 0.96), UITheme.ACCENT_BLUE, 12, 1, 12, 8))
 	_allele_legend_lbl = Label.new()
 	_allele_legend_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_allele_legend_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_allele_legend_lbl.add_theme_font_size_override("font_size", 12)
 	_allele_legend_lbl.add_theme_color_override("font_color", UITheme.TEXT_DARK)
-	leg_panel.add_child(_allele_legend_lbl)
-	center_col.add_child(leg_panel)
+	_legend_popover.add_child(_allele_legend_lbl)
+	_legend_popover.mouse_exited.connect(func() -> void:
+		_legend_popover.visible = false
+	)
+	center_col.add_child(_legend_popover)
 
-	var free_3d_space := Control.new()
-	free_3d_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	free_3d_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center_col.add_child(free_3d_space)
+	_center_3d_space = Control.new()
+	_center_3d_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_center_3d_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center_col.add_child(_center_3d_space)
 
 	# Toast-Feedback direkt über dem Zucht-Deck
 	_toast_panel = PanelContainer.new()
@@ -191,9 +267,34 @@ func _build_ui() -> void:
 	center_col.add_child(_toast_panel)
 
 	var right_pad := MarginContainer.new()
-	right_pad.add_theme_constant_override("margin_right", 8)
+	right_pad.add_theme_constant_override("margin_right", 6)
 	right_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	right_pad.add_child(_build_right_panel())
+	_right_sidebar_host = HBoxContainer.new()
+	(_right_sidebar_host as HBoxContainer).add_theme_constant_override("separation", 3)
+	_right_sidebar_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var r_tog_wrap := VBoxContainer.new()
+	r_tog_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	r_tog_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var r_tog := Button.new()
+	r_tog.custom_minimum_size = Vector2(26, 56)
+	r_tog.tooltip_text = "Seitenleiste ein-/ausklappen"
+	r_tog.add_theme_stylebox_override("normal", UITheme.make_box(Color(0.98, 0.98, 0.97, 0.92), UITheme.BORDER_SOFT, 8, 1, 2, 2))
+	_right_toggle_icon = UITheme.make_vector_icon("chevron_right", UITheme.ACCENT_BLUE, Vector2(16, 16))
+	_right_toggle_icon.position = Vector2(5, 20)
+	r_tog.add_child(_right_toggle_icon)
+	r_tog.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		_right_collapsed = not _right_collapsed
+		_right_panel.visible = not _right_collapsed
+		_right_toggle_icon.set_icon("chevron_left" if _right_collapsed else "chevron_right")
+	)
+	r_tog_wrap.add_child(r_tog)
+	_right_sidebar_host.add_child(r_tog_wrap)
+
+	_right_panel = _build_right_panel()
+	_right_sidebar_host.add_child(_right_panel)
+	right_pad.add_child(_right_sidebar_host)
 	mid_hbox.add_child(right_pad)
 
 	# 3. ZUCHT-DECK UNTEN
@@ -201,7 +302,8 @@ func _build_ui() -> void:
 	bot_pad.add_theme_constant_override("margin_left", 8)
 	bot_pad.add_theme_constant_override("margin_right", 8)
 	bot_pad.add_theme_constant_override("margin_bottom", 8)
-	bot_pad.add_child(_build_breeding_deck())
+	_breeding_deck = _build_breeding_deck()
+	bot_pad.add_child(_breeding_deck)
 	main_vbox.add_child(bot_pad)
 
 	# 4. MODALS & OVERLAYS
@@ -225,6 +327,14 @@ func _build_ui() -> void:
 
 	_build_settings_overlay()
 	_build_complete_overlay()
+
+	_tutorial_overlay = TutorialOverlay.new()
+	_tutorial_overlay.tutorial_finished.connect(func(_skipped: bool) -> void:
+		campaign.has_completed_tutorial = true
+		campaign.save_state()
+		_sync_camera_block()
+	)
+	_ui_root.add_child(_tutorial_overlay)
 
 
 func _build_header_bar() -> Control:
@@ -250,14 +360,19 @@ func _build_header_bar() -> Control:
 	var sep1 := VSeparator.new()
 	h.add_child(sep1)
 
-	# Kapitel-Auswahl
+	# Kapitel-Auswahl (mit echtem Vektor-Schloss-Icon bei gesperrten Kapiteln!)
 	for ch in campaign.chapters:
 		var ch_id := str(ch["id"])
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(0, 34)
 		b.add_theme_font_size_override("font_size", 12)
+		var lock_ic := UITheme.make_vector_icon("lock", Color(0.82, 0.86, 0.90, 0.85), Vector2(14, 14))
+		lock_ic.position = Vector2(8, 10)
+		lock_ic.visible = false
+		b.add_child(lock_ic)
 		b.pressed.connect(func() -> void: _on_chapter_clicked(ch_id))
 		_chapter_buttons[ch_id] = b
+		_chapter_lock_icons[ch_id] = lock_ic
 		h.add_child(b)
 
 	var spacer := Control.new()
@@ -279,12 +394,14 @@ func _build_header_bar() -> Control:
 	_btn_mode_freelab.pressed.connect(func() -> void: _set_game_mode("free_lab"))
 	h.add_child(_btn_mode_freelab)
 
-	# Mute-Button (1 Klick)
+	# Kompakter Mute-Icon-Button (1 Klick, kein Emoji-Font nötig!)
 	_btn_mute = Button.new()
-	_btn_mute.text = "Ton AN"
+	_btn_mute.text = ""
 	_btn_mute.tooltip_text = "Ton ein-/ausschalten"
-	_btn_mute.custom_minimum_size = Vector2(72, 34)
-	_btn_mute.add_theme_font_size_override("font_size", 12)
+	_btn_mute.custom_minimum_size = Vector2(40, 34)
+	_mute_icon = UITheme.make_vector_icon("speaker_on", Color(1, 1, 1, 1), Vector2(18, 18))
+	_mute_icon.position = Vector2(11, 8)
+	_btn_mute.add_child(_mute_icon)
 	UITheme.style_header_pill(_btn_mute, false)
 	_btn_mute.pressed.connect(func() -> void:
 		AudioMgr.toggle_mute()
@@ -293,17 +410,23 @@ func _build_header_bar() -> Control:
 	)
 	h.add_child(_btn_mute)
 
-	# Einstellungen (Lehrkraft-Schalter, Vorhersagen, Reset)
+	# Kompakter Menü-Icon-Button (Hamburger-Icon)
 	_btn_settings = Button.new()
-	_btn_settings.text = "Menü"
-	_btn_settings.tooltip_text = "Einstellungen & Lehrkraft-Optionen"
-	_btn_settings.custom_minimum_size = Vector2(60, 34)
-	_btn_settings.add_theme_font_size_override("font_size", 12)
+	_btn_settings.text = ""
+	_btn_settings.tooltip_text = "Menü & Lehrkraft-Optionen"
+	_btn_settings.custom_minimum_size = Vector2(40, 34)
+	var menu_ic := UITheme.make_vector_icon("menu", Color(1, 1, 1, 1), Vector2(18, 18))
+	menu_ic.position = Vector2(11, 8)
+	_btn_settings.add_child(menu_ic)
 	UITheme.style_header_pill(_btn_settings, false)
 	_btn_settings.pressed.connect(func() -> void:
 		AudioMgr.play_sfx("ui_click")
 		_chk_predictions.button_pressed = campaign.predictions_enabled
+		_updating_teacher_chk = true
 		_chk_teacher_unlock.button_pressed = campaign.teacher_unlock_all
+		_updating_teacher_chk = false
+		_teacher_pw_box.visible = false
+		_teacher_pw_status.text = ""
 		_settings_overlay.visible = true
 		_sync_camera_block()
 	)
@@ -492,22 +615,51 @@ func _build_left_panel() -> Control:
 
 func _build_right_panel() -> Control:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(280, 0)
+	panel.custom_minimum_size = Vector2(284, 0)
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
+	var root_v := VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 8)
+	panel.add_child(root_v)
+
+	# 3-Tab-Leiste: Tier | Statistik | Gehege (N)
+	var tab_bar := HBoxContainer.new()
+	tab_bar.add_theme_constant_override("separation", 4)
+	root_v.add_child(tab_bar)
+
+	for entry in [["tier", "Tier"], ["stats", "Statistik"], ["gehege", "Gehege (0)"]]:
+		var tkey := str(entry[0])
+		var tb := Button.new()
+		tb.text = str(entry[1])
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.custom_minimum_size = Vector2(0, 34)
+		tb.add_theme_font_size_override("font_size", 12)
+		tb.pressed.connect(func() -> void:
+			AudioMgr.play_sfx("ui_click")
+			_switch_right_tab(tkey)
+		)
+		_right_tab_btns[tkey] = tb
+		tab_bar.add_child(tb)
+
+	# Scrollbarer Bereich für den jeweils aktiven Tab
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_v.add_child(scroll)
 
-	var vbox := VBoxContainer.new()
-	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 8)
-	scroll.add_child(vbox)
+	var views_stack := VBoxContainer.new()
+	views_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(views_stack)
 
-	# 1. STECKBRIEF
+	# --- TAB 1: TIER (Steckbrief & Diagnose) ---
+	var tier_v := VBoxContainer.new()
+	tier_v.add_theme_constant_override("separation", 8)
+	views_stack.add_child(tier_v)
+	_right_tab_views["tier"] = tier_v
+
 	var phdr := HBoxContainer.new()
 	phdr.add_theme_constant_override("separation", 8)
-	vbox.add_child(phdr)
+	tier_v.add_child(phdr)
 
 	_profile_swatch_host = Control.new()
 	_profile_swatch_host.custom_minimum_size = Vector2(22, 22)
@@ -525,11 +677,11 @@ func _build_right_panel() -> Control:
 	_profile_details_lbl.fit_content = true
 	_profile_details_lbl.add_theme_font_size_override("normal_font_size", 13)
 	_profile_details_lbl.text = "Klicke auf ein Plüsch-Monster auf der Wiese, um seine Merkmale & Erbanlagen zu sehen."
-	vbox.add_child(_profile_details_lbl)
+	tier_v.add_child(_profile_details_lbl)
 
 	var pbtns := HBoxContainer.new()
 	pbtns.add_theme_constant_override("separation", 6)
-	vbox.add_child(pbtns)
+	tier_v.add_child(pbtns)
 
 	_profile_btn_e1 = Button.new()
 	_profile_btn_e1.text = "Als E1"
@@ -549,25 +701,28 @@ func _build_right_panel() -> Control:
 	_profile_btn_pedigree.text = "Stammbaum"
 	_profile_btn_pedigree.custom_minimum_size = Vector2(0, 36)
 	_profile_btn_pedigree.pressed.connect(_open_pedigree_for_selected)
-	vbox.add_child(_profile_btn_pedigree)
+	tier_v.add_child(_profile_btn_pedigree)
 
-	# Geheimnis-Tier Diagnose-Bereich
 	_mystery_diag_panel = PanelContainer.new()
 	_mystery_diag_panel.visible = false
 	_mystery_diag_panel.add_theme_stylebox_override("panel", UITheme.make_box(Color(1.0, 0.96, 0.84), UITheme.ACCENT_GOLD, 10, 2, 10, 8))
 	_mystery_diag_box = VBoxContainer.new()
 	_mystery_diag_box.add_theme_constant_override("separation", 6)
 	_mystery_diag_panel.add_child(_mystery_diag_box)
-	vbox.add_child(_mystery_diag_panel)
+	tier_v.add_child(_mystery_diag_panel)
 
-	vbox.add_child(HSeparator.new())
+	# --- TAB 2: STATISTIK ---
+	var stats_v := VBoxContainer.new()
+	stats_v.visible = false
+	stats_v.add_theme_constant_override("separation", 8)
+	views_stack.add_child(stats_v)
+	_right_tab_views["stats"] = stats_v
 
-	# 2. LIVE-STATISTIK
 	var shdr := HBoxContainer.new()
 	shdr.add_theme_constant_override("separation", 4)
-	vbox.add_child(shdr)
+	stats_v.add_child(shdr)
 	var slbl := Label.new()
-	slbl.text = "Live-Statistik:"
+	slbl.text = "Merkmal:"
 	slbl.add_theme_font_size_override("font_size", 13)
 	slbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shdr.add_child(slbl)
@@ -576,7 +731,7 @@ func _build_right_panel() -> Control:
 		var tk := str(pair[0])
 		var sb := Button.new()
 		sb.text = str(pair[1])
-		sb.custom_minimum_size = Vector2(46, 28)
+		sb.custom_minimum_size = Vector2(48, 30)
 		sb.add_theme_font_size_override("font_size", 11)
 		sb.pressed.connect(func() -> void:
 			AudioMgr.play_sfx("ui_click")
@@ -587,22 +742,27 @@ func _build_right_panel() -> Control:
 		shdr.add_child(sb)
 
 	_graph_renderer = GraphRenderer.new()
-	_graph_renderer.custom_minimum_size = Vector2(246, 154)
-	vbox.add_child(_graph_renderer)
+	_graph_renderer.custom_minimum_size = Vector2(248, 198)
+	stats_v.add_child(_graph_renderer)
 
-	vbox.add_child(HSeparator.new())
+	# --- TAB 3: GEHEGE (Liste & Archiv) ---
+	var gehege_v := VBoxContainer.new()
+	gehege_v.visible = false
+	gehege_v.add_theme_constant_override("separation", 6)
+	views_stack.add_child(gehege_v)
+	_right_tab_views["gehege"] = gehege_v
 
-	# 3. GEHEGE- & ARCHIV-LISTE
 	_archive_count_lbl = Label.new()
 	_archive_count_lbl.text = "Gehege & Archiv (0)"
 	_archive_count_lbl.add_theme_font_size_override("font_size", 13)
 	_archive_count_lbl.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
-	vbox.add_child(_archive_count_lbl)
+	gehege_v.add_child(_archive_count_lbl)
 
 	_archive_list = VBoxContainer.new()
 	_archive_list.add_theme_constant_override("separation", 4)
-	vbox.add_child(_archive_list)
+	gehege_v.add_child(_archive_list)
 
+	_switch_right_tab("tier")
 	return panel
 
 
@@ -814,6 +974,16 @@ func _build_settings_overlay() -> void:
 	_teacher_pw_status.add_theme_font_size_override("font_size", 12)
 	_teacher_pw_box.add_child(_teacher_pw_status)
 
+	var tut_btn := Button.new()
+	tut_btn.text = "Tutorial erneut starten"
+	tut_btn.custom_minimum_size = Vector2(0, 38)
+	tut_btn.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("select_pop")
+		_settings_overlay.visible = false
+		_start_tutorial_tour()
+	)
+	v.add_child(tut_btn)
+
 	var cam_btn := Button.new()
 	cam_btn.text = "Kamera-Ansicht zurücksetzen"
 	cam_btn.custom_minimum_size = Vector2(0, 38)
@@ -835,6 +1005,7 @@ func _build_settings_overlay() -> void:
 		_load_active_order("ord_01")
 		_refresh_all_ui()
 		_show_toast("Fortschritt wurde komplett zurückgesetzt.")
+		call_deferred("_start_tutorial_tour")
 	)
 	v.add_child(rst_btn)
 
@@ -1039,6 +1210,7 @@ func _on_creature_selected(cid: int) -> void:
 	AudioMgr.play_sfx("select_pop")
 	selected_creature_id = cid
 	stage.trigger_creature_hop(cid)
+	_switch_right_tab("tier")
 	_sync_stage()
 	_refresh_profile()
 	_refresh_archive_list()
@@ -1130,9 +1302,84 @@ func _sync_camera_block() -> void:
 		or (_pedigree_modal != null and _pedigree_modal.visible)
 		or (_settings_overlay != null and _settings_overlay.visible)
 		or (_complete_overlay != null and _complete_overlay.visible)
+		or (_tutorial_overlay != null and _tutorial_overlay.visible)
 	)
 	if stage and stage.camera:
 		stage.camera.input_blocked = any_modal
+
+
+func _get_active_traits() -> Array:
+	## Didaktische Reduktion: Nur die für den aktuellen Auftrag relevanten Merkmale anzeigen!
+	## Erst im Freien Labor oder bei di-/trihybriden Aufträgen erscheinen mehrere Merkmale.
+	if campaign.game_mode == "free_lab":
+		return ["coat", "ears", "tail"]
+	var order_item := campaign.get_order(campaign.active_order_id)
+	var ftraits: Array = order_item.get("focus_traits", ["coat"])
+	return ftraits if ftraits.size() > 0 else ["coat"]
+
+
+func _switch_right_tab(tab_key: String) -> void:
+	_active_right_tab = tab_key
+	for k in _right_tab_views.keys():
+		(_right_tab_views[k] as Control).visible = (str(k) == tab_key)
+	for k in _right_tab_btns.keys():
+		var b: Button = _right_tab_btns[k]
+		if str(k) == tab_key:
+			UITheme.style_primary_button(b, UITheme.ACCENT_BLUE)
+		else:
+			b.remove_theme_stylebox_override("normal")
+			b.remove_theme_stylebox_override("hover")
+			b.remove_theme_color_override("font_color")
+			b.remove_theme_color_override("font_hover_color")
+
+
+func _start_tutorial_tour() -> void:
+	if _tutorial_overlay == null:
+		return
+	# Beide Sidebars sicher aufklappen, damit alle Spotlight-Ziele sichtbar sind
+	if _left_collapsed:
+		_left_collapsed = false
+		_left_panel.visible = true
+		_left_toggle_icon.set_icon("chevron_left")
+	if _right_collapsed:
+		_right_collapsed = false
+		_right_panel.visible = true
+		_right_toggle_icon.set_icon("chevron_right")
+
+	var steps := [
+		{
+			"title": "Willkommen bei Mendels Kreaturen!",
+			"body": "Hier entdeckst du die Mendelschen Regeln als Züchterin oder Züchter. Erfülle die Bestellaufträge, schalte neue Kapitel frei und erforsche Vererbung in 3D!",
+			"target": null,
+			"placement": "center",
+		},
+		{
+			"title": "Aufträge (linke Leiste)",
+			"body": "Hier stehen der aktuelle Kundenwunsch, das Zuchtziel und dein Fortschritt. Schließe alle Aufträge eines Kapitels ab, um das nächste Kapitel freizuschalten.",
+			"target": _left_panel,
+			"placement": "right",
+		},
+		{
+			"title": "3D-Gehege (Mitte)",
+			"body": "Ziehe mit der Maus oder dem Finger, um die Kamera zu drehen, und zoome mit dem Mausrad oder zwei Fingern. Tippe eine Kreatur an, um sie auszuwählen!",
+			"target": _center_3d_space,
+			"placement": "center",
+		},
+		{
+			"title": "Zucht-Leiste (unten)",
+			"body": "Wähle hier zwei Elterntiere (E1 x E2), öffne das interaktive Kreuzungsquadrat und züchte neue Nachkommen (1 Ei, 4er-Wurf oder +20 Schnellzucht).",
+			"target": _breeding_deck,
+			"placement": "top",
+		},
+		{
+			"title": "Tier-Infos, Statistik & Gehege",
+			"body": "In der rechten Seitenleiste wechselst du per Tab zwischen dem Steckbrief (Phänotyp/Genotyp), der Live-Statistik und der Liste aller Tiere im Gehege.",
+			"target": _right_panel,
+			"placement": "left",
+		},
+	]
+	_tutorial_overlay.start_tour(steps)
+	_sync_camera_block()
 
 
 # ==============================================================================
@@ -1413,6 +1660,7 @@ func _show_completion_popup(stars: int, newly_unlocked: bool) -> void:
 		reasons.append("OK: Effizient & ohne Voll-Tipp gelöst (+1 Stern)")
 	if newly_unlocked:
 		reasons.append("\nNeues Kapitel freigeschaltet! Schau oben in die Kapitelleiste!")
+		_show_toast("Neues Kapitel freigeschaltet!", 5.0)
 
 	_complete_body_lbl.text = "%s\n\n%s" % [campaign.get_text(order_item, "title"), "\n".join(reasons)]
 
@@ -1501,7 +1749,7 @@ func _open_pedigree_for_selected() -> void:
 	if selected_creature_id < 0:
 		return
 	AudioMgr.play_sfx("select_pop")
-	_pedigree_modal.open_for_creature(selected_creature_id, _all_creatures_dict(), campaign.language_mode)
+	_pedigree_modal.open_for_creature(selected_creature_id, _all_creatures_dict(), campaign.language_mode, _get_active_traits())
 	_sync_camera_block()
 
 
@@ -1543,23 +1791,43 @@ func _refresh_header() -> void:
 	for ch in campaign.chapters:
 		var ch_id := str(ch["id"])
 		var b: Button = _chapter_buttons[ch_id]
+		var lock_ic: UITheme.VectorIconControl = _chapter_lock_icons[ch_id]
 		var unlocked := campaign.is_chapter_unlocked(ch_id)
 		var done_n := campaign.get_completed_count_in_chapter(ch_id)
 		var total_n := campaign.get_orders_for_chapter(ch_id).size()
-		var prefix := "" if unlocked else "[Zu] "
-		b.text = "%s%s (%d/%d)" % [prefix, str(ch["short_title"]), done_n, total_n]
-		UITheme.style_header_pill(b, ch_id == campaign.active_chapter_id, UITheme.ACCENT_BLUE)
-		if not unlocked:
-			b.tooltip_text = campaign.chapter_unlock_hint(ch_id)
-		else:
+		lock_ic.visible = not unlocked
+		b.disabled = not unlocked
+		var pad := "     " if not unlocked else ""
+		b.text = "%s%s (%d/%d)" % [pad, str(ch["short_title"]), done_n, total_n]
+		if unlocked:
+			UITheme.style_header_pill(b, ch_id == campaign.active_chapter_id, UITheme.ACCENT_BLUE)
 			b.tooltip_text = campaign.get_text(ch, "title")
+		else:
+			b.add_theme_stylebox_override("disabled", UITheme.make_box(Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.18), 9, 1, 10, 5))
+			b.add_theme_color_override("font_disabled_color", Color(0.75, 0.80, 0.86, 0.72))
+			b.tooltip_text = campaign.chapter_unlock_hint(ch_id)
 
 	UITheme.style_header_pill(_btn_mode_campaign, campaign.game_mode == "campaign", UITheme.ACCENT_GREEN)
 	UITheme.style_header_pill(_btn_mode_freelab, campaign.game_mode == "free_lab", UITheme.ACCENT_GREEN)
-	_btn_mute.text = "Ton AUS" if AudioMgr.muted else "Ton AN"
+	if _mute_icon != null:
+		_mute_icon.set_icon("speaker_off" if AudioMgr.muted else "speaker_on", Color(1, 1, 1, 1))
 
-	var active_ch := campaign.get_chapter(campaign.active_chapter_id)
-	_allele_legend_lbl.text = campaign.get_text(active_ch, "allele_legend")
+	# Didaktische Reduktion in der Merkmals-Legende (nur aktive Merkmale!)
+	var active_traits := _get_active_traits()
+	var leg_parts: Array[String] = []
+	if active_traits.has("coat"):
+		match campaign.active_chapter_id:
+			GeneticsEngine.CHAPTER_INTERMEDIATE:
+				leg_parts.append("Fell: F¹ = Blau · F² = Gelb · F¹F² = Grün (intermediär)")
+			GeneticsEngine.CHAPTER_CODOMINANT:
+				leg_parts.append("Fell: FB = Blau · FG = Gelb · FBFG = Gefleckt (kodominant)")
+			_:
+				leg_parts.append("Fell: F = Blau (dominant) · f = Gelb (rezessiv)")
+	if active_traits.has("ears"):
+		leg_parts.append("Ohren: O = Spitz (dom.) · o = Rund (rez.)")
+	if active_traits.has("tail"):
+		leg_parts.append("Schwanz: S = Buschig (dom.) · s = Glatt (rez.)")
+	_allele_legend_lbl.text = "  |  ".join(leg_parts)
 
 
 func _refresh_left_panel() -> void:
@@ -1632,23 +1900,22 @@ func _refresh_profile() -> void:
 	var pb_name := str(all_d[int(c["parent_b_id"])]["name"]) if all_d.has(int(c["parent_b_id"])) else "—"
 	var parent_line := "Starttier (P)" if int(c["parent_a_id"]) < 0 else ("%s × %s" % [pa_name, pb_name])
 
-	var geno_txt := GeneticsEngine.format_creature_genotype(c)
-	var geno_label := "Erbanlagen" if campaign.language_mode == "entdecker" else "Genotyp"
-	var pheno_label := "Aussehen" if campaign.language_mode == "entdecker" else "Phänotyp"
+	var active_traits := _get_active_traits()
+	var geno_txt := GeneticsEngine.format_creature_genotype(c, active_traits)
+	var pheno_lines: Array[String] = []
+	if active_traits.has("coat"):
+		pheno_lines.append(GeneticsEngine.coat_label(str(pheno["coat"]), campaign.language_mode))
+	if active_traits.has("ears"):
+		pheno_lines.append(GeneticsEngine.ears_label(str(pheno["ears"])))
+	if active_traits.has("tail"):
+		pheno_lines.append(GeneticsEngine.tail_label(str(pheno["tail"])))
 
 	var coat_zyg := ""
-	if not GeneticsEngine.is_trait_hidden(c, "coat"):
-		coat_zyg = " (%s)" % GeneticsEngine.zygosity_label(c["genotype"]["coat"], campaign.language_mode)
+	if active_traits.has("coat") and not GeneticsEngine.is_trait_hidden(c, "coat"):
+		coat_zyg = " (%s)" % GeneticsEngine.zygosity_label(c["genotype"]["coat"], "forscher")
 
-	_profile_details_lbl.text = "[b]%s:[/b]\n%s %s\n%s %s · %s %s\n[b]%s:[/b] [color=#2D7DD2]%s[/color]%s\n[b]Eltern:[/b] %s" % [
-		pheno_label,
-		GeneticsEngine.coat_symbol(str(pheno["coat"])),
-		GeneticsEngine.coat_label(str(pheno["coat"]), campaign.language_mode),
-		GeneticsEngine.ears_symbol(str(pheno["ears"])),
-		GeneticsEngine.ears_label(str(pheno["ears"])),
-		GeneticsEngine.tail_symbol(str(pheno["tail"])),
-		GeneticsEngine.tail_label(str(pheno["tail"])),
-		geno_label,
+	_profile_details_lbl.text = "[b]Phänotyp:[/b]\n%s\n[b]Genotyp:[/b] [color=#2D7DD2]%s[/color]%s\n[b]Eltern:[/b] %s" % [
+		"\n".join(pheno_lines),
 		geno_txt,
 		coat_zyg,
 		parent_line,
@@ -1734,7 +2001,7 @@ func _update_slot_ui(slot_num: int, c: Dictionary, sw_host: Control, lbl: Label)
 		lbl.text = "Elternteil %d\n(Tier auswählen)" % slot_num
 		return
 	sw_host.add_child(UITheme.make_coat_swatch(str(c["phenotype"]["coat"]), Vector2(20, 20)))
-	lbl.text = "E%d: %s\n%s" % [slot_num, str(c["name"]), GeneticsEngine.format_creature_genotype(c)]
+	lbl.text = "E%d: %s\n%s" % [slot_num, str(c["name"]), GeneticsEngine.format_creature_genotype(c, _get_active_traits())]
 
 
 func _build_graph_data() -> Dictionary:
@@ -1820,8 +2087,13 @@ func _build_graph_data() -> Dictionary:
 
 
 func _refresh_graph() -> void:
+	var active_traits := _get_active_traits()
+	if not active_traits.has(stats_trait):
+		stats_trait = str(active_traits[0])
+
 	for tk in _stats_trait_btns.keys():
 		var b: Button = _stats_trait_btns[tk]
+		b.visible = active_traits.has(str(tk))
 		if str(tk) == stats_trait:
 			UITheme.style_primary_button(b, UITheme.ACCENT_BLUE)
 		else:
@@ -1845,6 +2117,8 @@ func _refresh_archive_list() -> void:
 		if bool(c.get("archived", false)): arch_cnt += 1
 		else: active_cnt += 1
 	_archive_count_lbl.text = "Gehege (%d/%d) & Archiv (%d)" % [active_cnt, DioramaStage.MAX_VISIBLE_CREATURES, arch_cnt]
+	if _right_tab_btns.has("gehege"):
+		(_right_tab_btns["gehege"] as Button).text = "Gehege (%d)" % creatures.size()
 
 	# Neueste zuerst anzeigen (auf max. 28 Einträge begrenzen für flüssiges UI bei vielen +20-Zuchten)
 	var shown := 0
@@ -1871,7 +2145,7 @@ func _refresh_archive_list() -> void:
 		btn.custom_minimum_size = Vector2(0, 30)
 		btn.add_theme_font_size_override("font_size", 11)
 		var tag := " [Archiv]" if is_arch else (" [E1]" if cid == parent_a_id else (" [E2]" if cid == parent_b_id else ""))
-		btn.text = "%s (%s) · %s%s" % [str(c["name"]), str(c["generation"]), GeneticsEngine.format_creature_genotype(c, ["coat"]), tag]
+		btn.text = "%s (%s) · %s%s" % [str(c["name"]), str(c["generation"]), GeneticsEngine.format_creature_genotype(c, _get_active_traits()), tag]
 		if cid == selected_creature_id:
 			UITheme.style_primary_button(btn, UITheme.ACCENT_BLUE)
 		btn.pressed.connect(func() -> void:
@@ -1941,15 +2215,27 @@ func _run_smoke_test() -> void:
 	_on_diagnose_trait(int(creatures[0]["id"]), "coat", false)
 	assert(not GeneticsEngine.is_trait_hidden(creatures[0], "coat"), "Korrekte Diagnose nach Testkreuzung muss enthüllen")
 	# 7. Rig-Signatur-Check über Aufträge 1 -> 2 -> 3 -> 4 (keine alten Farben/Ohren!)
+	_load_active_order("ord_01")
+	assert(_get_active_traits() == ["coat"], "Auftrag 1 darf nur Fellfarbe anzeigen")
 	_load_active_order("ord_02")
 	var sig2_e2: String = stage._rigs[parent_b_id].visual_signature
 	assert(sig2_e2.begins_with("blue|"), "Auftrag 2 E2 muss blau sein (ist %s)" % sig2_e2)
 	_load_active_order("ord_03")
+	assert(_get_active_traits() == ["coat", "ears"], "Auftrag 3 muss Fell + Ohren anzeigen")
 	var sig3_e2: String = stage._rigs[parent_b_id].visual_signature
 	assert(sig3_e2.begins_with("yellow|round|"), "Auftrag 3 E2 muss gelb + runde Ohren sein (ist %s)" % sig3_e2)
 	_load_active_order("ord_04")
+	assert(_get_active_traits() == ["coat", "ears", "tail"], "Auftrag 4 muss alle 3 Merkmale anzeigen")
 	var sig4_c1: String = stage._rigs[int(creatures[0]["id"])].visual_signature
 	assert(sig4_c1.begins_with("yellow|round|"), "Auftrag 4 Honig muss gelb + runde Ohren sein (ist %s)" % sig4_c1)
+	# 8. Kapitel-Freischaltung: erst nach ALLEN 6 Aufträgen von Kapitel 1
+	campaign.reset_all_progress()
+	assert(not campaign.is_chapter_unlocked(GeneticsEngine.CHAPTER_INTERMEDIATE), "Kapitel 2 muss anfangs gesperrt sein")
+	for k in range(1, 6):
+		campaign.record_order_completion("ord_0%d" % k, 1)
+	assert(not campaign.is_chapter_unlocked(GeneticsEngine.CHAPTER_INTERMEDIATE), "Nach 5/6 Aufträgen muss Kapitel 2 noch gesperrt sein")
+	var unlocked_now := campaign.record_order_completion("ord_06", 2)
+	assert(unlocked_now and campaign.is_chapter_unlocked(GeneticsEngine.CHAPTER_INTERMEDIATE), "Nach 6/6 Aufträgen muss Kapitel 2 freigeschaltet werden")
 	# Save sauber zurücksetzen
 	campaign.reset_all_progress()
 	print("SMOKE_TEST_OK: 12 Aufträge, 3 Kapitel, Archiv-Limit (%d/15), Punnett, Stammbaum, Reflexion, Freies Labor & Testkreuzung bestanden!" % vis_cnt)

@@ -114,3 +114,80 @@ class CoatSwatchControl extends Control:
 		else:
 			draw_rect(r, GeneticsEngine.coat_color(coat_key), true)
 		draw_rect(r, Color(0.16, 0.20, 0.26, 0.7), false, 1.5)
+
+
+static func make_vector_icon(icon_kind: String, col: Color = Color(1, 1, 1, 1), sz: Vector2 = Vector2(18, 18)) -> VectorIconControl:
+	var ic := VectorIconControl.new()
+	ic.icon_kind = icon_kind
+	ic.icon_color = col
+	ic.custom_minimum_size = sz
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return ic
+
+
+class VectorIconControl extends Control:
+	## Zeichnet gestochen scharfe Vektor-Icons ohne Emoji-Font-Abhängigkeit (0 Tofu-Rechtecke!):
+	## "lock", "speaker_on", "speaker_off", "menu", "info", "chevron_left", "chevron_right"
+	var icon_kind: String = "info"
+	var icon_color: Color = Color(1, 1, 1, 1)
+
+	func set_icon(kind: String, col: Color = Color(-1, -1, -1, -1)) -> void:
+		icon_kind = kind
+		if col.r >= 0.0:
+			icon_color = col
+		queue_redraw()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var cx := w * 0.5
+		var cy := h * 0.5
+		var s := minf(w, h)
+		var c := icon_color
+
+		match icon_kind:
+			"lock":
+				# Bügel oben
+				draw_arc(Vector2(cx, cy - s * 0.12), s * 0.20, PI, TAU, 14, c, 2.0, true)
+				# Schlosskörper
+				draw_rect(Rect2(cx - s * 0.28, cy - s * 0.10, s * 0.56, s * 0.44), c, true)
+				draw_circle(Vector2(cx, cy + s * 0.10), s * 0.07, Color(0.145, 0.255, 0.365, 0.9))
+			"speaker_on":
+				# Lautsprecher-Kegel
+				draw_rect(Rect2(cx - s * 0.36, cy - s * 0.14, s * 0.18, s * 0.28), c, true)
+				var pts := PackedVector2Array([
+					Vector2(cx - s * 0.20, cy - s * 0.14),
+					Vector2(cx + s * 0.04, cy - s * 0.32),
+					Vector2(cx + s * 0.04, cy + s * 0.32),
+					Vector2(cx - s * 0.20, cy + s * 0.14),
+				])
+				draw_colored_polygon(pts, c)
+				# Schallwellen
+				draw_arc(Vector2(cx + s * 0.06, cy), s * 0.16, -0.85, 0.85, 10, c, 1.8, true)
+				draw_arc(Vector2(cx + s * 0.06, cy), s * 0.30, -0.85, 0.85, 12, c, 1.8, true)
+			"speaker_off":
+				draw_rect(Rect2(cx - s * 0.36, cy - s * 0.14, s * 0.18, s * 0.28), c, true)
+				var pts2 := PackedVector2Array([
+					Vector2(cx - s * 0.20, cy - s * 0.14),
+					Vector2(cx + s * 0.04, cy - s * 0.32),
+					Vector2(cx + s * 0.04, cy + s * 0.32),
+					Vector2(cx - s * 0.20, cy + s * 0.14),
+				])
+				draw_colored_polygon(pts2, c)
+				# Kreuz rechts
+				draw_line(Vector2(cx + s * 0.14, cy - s * 0.16), Vector2(cx + s * 0.36, cy + s * 0.16), Color(1.0, 0.55, 0.55, 1.0), 2.2)
+				draw_line(Vector2(cx + s * 0.36, cy - s * 0.16), Vector2(cx + s * 0.14, cy + s * 0.16), Color(1.0, 0.55, 0.55, 1.0), 2.2)
+			"menu":
+				for dy: float in [-0.24, 0.0, 0.24]:
+					var y: float = cy + s * dy
+					draw_line(Vector2(cx - s * 0.30, y), Vector2(cx + s * 0.30, y), c, 2.3)
+			"info":
+				draw_arc(Vector2(cx, cy), s * 0.42, 0.0, TAU, 20, c, 1.8, true)
+				draw_circle(Vector2(cx, cy - s * 0.18), s * 0.065, c)
+				draw_line(Vector2(cx, cy - s * 0.04), Vector2(cx, cy + s * 0.24), c, 2.1)
+			"chevron_left":
+				draw_line(Vector2(cx + s * 0.14, cy - s * 0.26), Vector2(cx - s * 0.16, cy), c, 2.4)
+				draw_line(Vector2(cx - s * 0.16, cy), Vector2(cx + s * 0.14, cy + s * 0.26), c, 2.4)
+			"chevron_right":
+				draw_line(Vector2(cx - s * 0.14, cy - s * 0.26), Vector2(cx + s * 0.16, cy), c, 2.4)
+				draw_line(Vector2(cx + s * 0.16, cy), Vector2(cx - s * 0.14, cy + s * 0.26), c, 2.4)

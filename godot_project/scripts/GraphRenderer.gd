@@ -48,9 +48,9 @@ func _draw() -> void:
 		draw_string(font, Vector2(12, h * 0.56), "Noch keine Daten.", HORIZONTAL_ALIGNMENT_LEFT, w - 24, 12, UITheme.TEXT_MUTED)
 		return
 
-	var chart_top := 42.0
-	var chart_bottom := h - 30.0
-	var chart_h := maxf(28.0, chart_bottom - chart_top)
+	var chart_top := 58.0
+	var chart_bottom := h - 32.0
+	var chart_h := maxf(32.0, chart_bottom - chart_top)
 
 	# 0%, 50%, 100% Hilfslinien
 	for frac: float in [0.0, 0.5, 1.0]:

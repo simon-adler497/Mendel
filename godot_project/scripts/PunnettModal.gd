@@ -14,6 +14,7 @@ var _parent_b: Dictionary = {}
 var _chapter_mode: String = GeneticsEngine.CHAPTER_DOM_REC
 var _lang_mode: String = "entdecker"
 var _trait_keys: Array = ["coat"]
+var _allowed_traits: Array = ["coat", "ears", "tail"]
 
 var _grid_data: Dictionary = {}
 var _row_filled: Array[bool] = []
@@ -172,13 +173,13 @@ func open_for_parents(
 	_parent_b = parent_b
 	_chapter_mode = chapter_mode
 	_lang_mode = lang_mode
+	_allowed_traits = focus_traits.duplicate() if focus_traits.size() > 0 else ["coat"]
 
-	# Standardmäßig im Entdecker-Modus übersichtlich 1 Merkmal (4 Felder);
-	# im Forscher-Modus bei 2-Merkmals-Fokus direkt 16 Felder anwählbar.
-	if lang_mode == "forscher" and focus_traits.size() >= 2:
-		_trait_keys = [str(focus_traits[0]), str(focus_traits[1])]
+	# Standardmäßig auf die erlaubten/relevanten Merkmale des Auftrags reduzieren!
+	if _allowed_traits.size() >= 2:
+		_trait_keys = [str(_allowed_traits[0]), str(_allowed_traits[1])]
 	else:
-		_trait_keys = [str(focus_traits[0]) if focus_traits.size() > 0 else "coat"]
+		_trait_keys = [str(_allowed_traits[0])]
 
 	_rebuild_mode_bar()
 	_rebuild_grid()
@@ -189,13 +190,23 @@ func _rebuild_mode_bar() -> void:
 	for ch in _mode_bar.get_children():
 		ch.queue_free()
 
-	var presets := [
+	var all_presets := [
 		{"label": "Fellfarbe (4)", "traits": ["coat"]},
 		{"label": "Ohren (4)", "traits": ["ears"]},
 		{"label": "Schwanz (4)", "traits": ["tail"]},
 		{"label": "2 Merkmale: Fell + Ohren (16)", "traits": ["coat", "ears"]},
 		{"label": "Fell + Schwanz (16)", "traits": ["coat", "tail"]},
 	]
+	var presets: Array = []
+	for p in all_presets:
+		var ok := true
+		for tk in p["traits"]:
+			if not _allowed_traits.has(tk):
+				ok = false
+				break
+		if ok:
+			presets.append(p)
+	_mode_bar.visible = (presets.size() > 1)
 	for p in presets:
 		var btn := Button.new()
 		btn.text = str(p["label"])
