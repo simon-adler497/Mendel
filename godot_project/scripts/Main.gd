@@ -871,18 +871,18 @@ func _make_parent_slot_ui(slot_num: int) -> PanelContainer:
 
 func _build_settings_overlay() -> void:
 	_settings_overlay = Control.new()
-	_settings_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_settings_overlay.visible = false
 	_ui_root.add_child(_settings_overlay)
+	_settings_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var dim := ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.08, 0.12, 0.18, 0.50)
+	dim.color = Color(0.0, 0.0, 0.0, 0.55)
 	_settings_overlay.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_settings_overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(440, 310)
@@ -1021,18 +1021,18 @@ func _build_settings_overlay() -> void:
 
 func _build_complete_overlay() -> void:
 	_complete_overlay = Control.new()
-	_complete_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_complete_overlay.visible = false
 	_ui_root.add_child(_complete_overlay)
+	_complete_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var dim := ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.08, 0.12, 0.18, 0.54)
+	dim.color = Color(0.0, 0.0, 0.0, 0.55)
 	_complete_overlay.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_complete_overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(490, 290)

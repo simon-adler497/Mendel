@@ -14,24 +14,28 @@ var _mystery_box: VBoxContainer
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	_build_ui()
 
 
 func _build_ui() -> void:
 	var dim := ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.08, 0.12, 0.18, 0.54)
+	dim.color = Color(0.0, 0.0, 0.0, 0.55)
 	add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(580, 270)
-	card.add_theme_stylebox_override("panel", UITheme.make_box(UITheme.BG_CARD, UITheme.ACCENT_GOLD, 16, 2, 20, 18))
+	card.custom_minimum_size = Vector2(560, 0)
+	var sb := UITheme.make_box(Color(1.0, 1.0, 1.0, 1.0), Color(0.84, 0.88, 0.92, 1.0), 18, 1, 22, 18)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.28)
+	sb.shadow_size = 20
+	sb.shadow_offset = Vector2(0, 8)
+	card.add_theme_stylebox_override("panel", sb)
 	center.add_child(card)
 
 	var vbox := VBoxContainer.new()

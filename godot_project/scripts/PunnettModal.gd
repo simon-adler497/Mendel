@@ -1,12 +1,10 @@
 class_name PunnettModal
 extends Control
-## Neugestaltetes interaktives Kreuzungsquadrat (Punnett-Quadrat):
-## - Schritt 1: Keimzellen (Gameten) am Rand per Allel-Chips selbst einsetzen (beliebige Reihenfolge!)
-## - Schritt 2: Innenfelder gezielt über Allel-Chips kombinieren (kein blindes Durchklicken!)
-##   mit leuchtender Eltern-Zeile (E1) und -Spalte (E2)
-## - Optional "2x getrennte 4er" neben dem 16er-Quadrat bei 2 Merkmalen
-## - Hypothesen-Umschalter (Homozygot vs. Heterozygot) bei Geheimnis-Tieren
-## - Live-Zähler ("xN") der tatsächlich gezüchteten Nachkommen direkt in den Feldern!
+## Zentriertes, aufgeräumtes Kreuzungsquadrat (Punnett-Quadrat):
+## - Dunkler Hintergrund (rgba(0,0,0,0.55)) + kompakte zentrierte weiße Karte mit Schatten
+## - Eltern-Anzeige mit echten Farbpunkten, farblich kodierte Drag-&-Drop-Allel-Chips
+## - Jedes gelöste Feld zeigt Genotyp + gezeichneten Farbpunkt + Phänotyp (+ Live-Zähler)
+## - "Fertig & Züchten!" erst grün & aktiv, wenn alle Felder korrekt gelöst sind.
 
 signal punnett_completed()
 signal closed()
@@ -20,13 +18,11 @@ var _trait_keys: Array = ["coat"]
 var _mystery_assume_het: bool = true
 var _offspring_list: Array = []
 
-# Sub-Grids: Array von Dictionaries {trait_keys, grid_data, row_values, col_values, cell_values, row_btns, col_btns, cell_btns}
 var _subgrids: Array = []
-var _active_slot: Dictionary = {} # {grid_idx, kind ("row"|"col"|"cell"), r, c}
+var _active_slot: Dictionary = {}
 var _is_solved: bool = false
 
-var _title_lbl: Label
-var _subtitle_lbl: Label
+var _parents_row: HBoxContainer
 var _mystery_bar: HBoxContainer
 var _btn_hyp_homo: Button
 var _btn_hyp_het: Button
@@ -34,48 +30,61 @@ var _mode_bar: HBoxContainer
 var _grids_hbox: HBoxContainer
 var _chip_prompt_lbl: Label
 var _chip_bar: HFlowContainer
-var _feedback_lbl: Label
-var _result_lbl: RichTextLabel
+var _status_lbl: Label
+var _btn_done: Button
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	_build_ui()
 
 
-func _build_ui() -> void:
-	var dim := ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.08, 0.12, 0.18, 0.58)
-	add_child(dim)
+func _make_card_style() -> StyleBoxFlat:
+	var sb := UITheme.make_box(Color(1.0, 1.0, 1.0, 1.0), Color(0.84, 0.88, 0.92, 1.0), 18, 1, 22, 18)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.28)
+	sb.shadow_size = 20
+	sb.shadow_offset = Vector2(0, 8)
+	return sb
 
+
+func _build_ui() -> void:
+	# Abgedunkelter Vollbild-Hintergrund (rgba(0,0,0,0.55))
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.55)
+	add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	# Sauber zentrierter Container (erst add_child, DANN Preset -> garantiert exakt mittig!)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(820, 600)
-	card.add_theme_stylebox_override("panel", UITheme.make_box(UITheme.BG_CARD, UITheme.ACCENT_BLUE, 16, 2, 18, 16))
+	card.custom_minimum_size = Vector2(680, 0)
+	card.add_theme_stylebox_override("panel", _make_card_style())
 	center.add_child(card)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 9)
+	vbox.add_theme_constant_override("separation", 12)
 	card.add_child(vbox)
 
-	# Kopfzeile
+	# Kopfzeile: Titel links, schlichtes X rechts
 	var hdr := HBoxContainer.new()
 	vbox.add_child(hdr)
-	_title_lbl = Label.new()
-	_title_lbl.text = "Kreuzungsquadrat (Allel-Baukasten)"
-	_title_lbl.add_theme_font_size_override("font_size", 19)
-	_title_lbl.add_theme_color_override("font_color", UITheme.ACCENT_BLUE)
-	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr.add_child(_title_lbl)
+
+	var title := Label.new()
+	title.text = "Kreuzungsquadrat"
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", UITheme.TEXT_DARK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(title)
 
 	var close_btn := Button.new()
-	close_btn.text = "X Schließen"
-	close_btn.custom_minimum_size = Vector2(108, 34)
+	close_btn.text = "X"
+	close_btn.tooltip_text = "Abbrechen"
+	close_btn.custom_minimum_size = Vector2(36, 36)
+	close_btn.add_theme_font_size_override("font_size", 15)
 	close_btn.pressed.connect(func() -> void:
 		AudioMgr.play_sfx("ui_click")
 		visible = false
@@ -83,27 +92,28 @@ func _build_ui() -> void:
 	)
 	hdr.add_child(close_btn)
 
-	_subtitle_lbl = Label.new()
-	_subtitle_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_subtitle_lbl.add_theme_font_size_override("font_size", 13)
-	_subtitle_lbl.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
-	vbox.add_child(_subtitle_lbl)
+	# Kompakte Eltern-Anzeige mit echten Farbpunkten (E1 x E2)
+	_parents_row = HBoxContainer.new()
+	_parents_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_parents_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(_parents_row)
 
-	# Hypothesen-Leiste für Geheimnis-Tiere (FF vs Ff)
+	# Hypothesen-Leiste (nur bei Geheimnis-Tieren sichtbar)
 	_mystery_bar = HBoxContainer.new()
+	_mystery_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	_mystery_bar.visible = false
 	_mystery_bar.add_theme_constant_override("separation", 8)
 	vbox.add_child(_mystery_bar)
 
 	var mlbl := Label.new()
-	mlbl.text = "Geheimnis-Hypothese testen:"
+	mlbl.text = "Hypothese:"
 	mlbl.add_theme_font_size_override("font_size", 12)
 	mlbl.add_theme_color_override("font_color", UITheme.ACCENT_ORANGE)
 	_mystery_bar.add_child(mlbl)
 
 	_btn_hyp_homo = Button.new()
-	_btn_hyp_homo.text = "Annahme 1: Homozygot (FF)"
-	_btn_hyp_homo.custom_minimum_size = Vector2(195, 32)
+	_btn_hyp_homo.text = "Homozygot (FF)"
+	_btn_hyp_homo.custom_minimum_size = Vector2(148, 30)
 	_btn_hyp_homo.add_theme_font_size_override("font_size", 12)
 	_btn_hyp_homo.pressed.connect(func() -> void:
 		AudioMgr.play_sfx("ui_click")
@@ -113,8 +123,8 @@ func _build_ui() -> void:
 	_mystery_bar.add_child(_btn_hyp_homo)
 
 	_btn_hyp_het = Button.new()
-	_btn_hyp_het.text = "Annahme 2: Heterozygot (Ff)"
-	_btn_hyp_het.custom_minimum_size = Vector2(195, 32)
+	_btn_hyp_het.text = "Heterozygot (Ff)"
+	_btn_hyp_het.custom_minimum_size = Vector2(148, 30)
 	_btn_hyp_het.add_theme_font_size_override("font_size", 12)
 	_btn_hyp_het.pressed.connect(func() -> void:
 		AudioMgr.play_sfx("ui_click")
@@ -123,39 +133,35 @@ func _build_ui() -> void:
 	)
 	_mystery_bar.add_child(_btn_hyp_het)
 
-	# Merkmals-Auswahlleiste (4er / 2x4er / 16er)
+	# Modus-Leiste (nur sichtbar bei >= 2 Merkmalen)
 	_mode_bar = HBoxContainer.new()
+	_mode_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	_mode_bar.add_theme_constant_override("separation", 6)
 	vbox.add_child(_mode_bar)
 
-	# Scrollbarer Bereich für 1 oder 2 Gitter
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(760, 260)
-	vbox.add_child(scroll)
-
+	# Kompaktes Quadrat (kein leerer Riesen-Leerraum darunter!)
 	var g_center := CenterContainer.new()
-	g_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(g_center)
+	vbox.add_child(g_center)
 
 	_grids_hbox = HBoxContainer.new()
-	_grids_hbox.add_theme_constant_override("separation", 22)
+	_grids_hbox.add_theme_constant_override("separation", 18)
 	_grids_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	g_center.add_child(_grids_hbox)
 
-	# Interaktive Allel-Chip-Leiste (Baukasten!)
+	# Eine einzige klare Anweisungszeile + farbige Allel-Chips direkt darunter
 	var chip_panel := PanelContainer.new()
-	chip_panel.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.93, 0.96, 1.0), UITheme.ACCENT_BLUE, 12, 1, 12, 8))
+	chip_panel.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.96, 0.975, 0.995), Color(0.82, 0.88, 0.94), 12, 1, 14, 10))
 	vbox.add_child(chip_panel)
 
 	var chip_v := VBoxContainer.new()
-	chip_v.add_theme_constant_override("separation", 6)
+	chip_v.add_theme_constant_override("separation", 8)
 	chip_panel.add_child(chip_v)
 
 	_chip_prompt_lbl = Label.new()
-	_chip_prompt_lbl.text = "Wähle ein Feld im Quadrat oder tippe einen Allel-Chip an:"
+	_chip_prompt_lbl.text = ""
+	_chip_prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_chip_prompt_lbl.add_theme_font_size_override("font_size", 13)
-	_chip_prompt_lbl.add_theme_color_override("font_color", UITheme.ACCENT_BLUE)
+	_chip_prompt_lbl.add_theme_color_override("font_color", UITheme.TEXT_DARK)
 	chip_v.add_child(_chip_prompt_lbl)
 
 	_chip_bar = HFlowContainer.new()
@@ -163,43 +169,33 @@ func _build_ui() -> void:
 	_chip_bar.add_theme_constant_override("v_separation", 6)
 	chip_v.add_child(_chip_bar)
 
-	# Feedback + Theoretische Verteilung
-	_feedback_lbl = Label.new()
-	_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_feedback_lbl.add_theme_font_size_override("font_size", 13)
-	vbox.add_child(_feedback_lbl)
-
-	_result_lbl = RichTextLabel.new()
-	_result_lbl.fit_content = true
-	_result_lbl.bbcode_enabled = true
-	_result_lbl.custom_minimum_size = Vector2(0, 38)
-	vbox.add_child(_result_lbl)
-
-	# Aktionsleiste unten
+	# Fußzeile: Hilfe links | kurzes Erfolgs-Feedback Mitte | "Fertig & Züchten!" rechts
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 10)
 	vbox.add_child(foot)
 
 	var auto_btn := Button.new()
-	auto_btn.text = "Hilfe: Ausfüllen"
-	auto_btn.custom_minimum_size = Vector2(140, 38)
+	auto_btn.text = "Hilfe"
+	auto_btn.custom_minimum_size = Vector2(78, 40)
 	auto_btn.pressed.connect(_auto_fill_all)
 	foot.add_child(auto_btn)
 
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot.add_child(spacer)
+	_status_lbl = Label.new()
+	_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status_lbl.add_theme_font_size_override("font_size", 13)
+	foot.add_child(_status_lbl)
 
-	var ok_btn := Button.new()
-	ok_btn.text = "Zurück zur Zucht"
-	ok_btn.custom_minimum_size = Vector2(160, 38)
-	UITheme.style_primary_button(ok_btn, UITheme.ACCENT_GREEN)
-	ok_btn.pressed.connect(func() -> void:
-		AudioMgr.play_sfx("ui_click")
+	_btn_done = Button.new()
+	_btn_done.text = "Fertig & Züchten!"
+	_btn_done.custom_minimum_size = Vector2(168, 40)
+	_btn_done.disabled = true
+	_btn_done.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("select_pop")
 		visible = false
 		closed.emit()
 	)
-	foot.add_child(ok_btn)
+	foot.add_child(_btn_done)
 
 
 func open_for_parents(
@@ -223,9 +219,44 @@ func open_for_parents(
 		_view_mode = "single"
 		_trait_keys = [str(_allowed_traits[0])]
 
+	_rebuild_parents_row()
 	_rebuild_mode_bar()
 	_rebuild_all_grids()
 	visible = true
+
+
+func _rebuild_parents_row() -> void:
+	for ch in _parents_row.get_children():
+		ch.queue_free()
+
+	_add_parent_pill(_parents_row, "E1", _parent_a)
+	var xl := Label.new()
+	xl.text = "x"
+	xl.add_theme_font_size_override("font_size", 16)
+	xl.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
+	_parents_row.add_child(xl)
+	_add_parent_pill(_parents_row, "E2", _parent_b)
+
+
+func _add_parent_pill(host: HBoxContainer, tag: String, c: Dictionary) -> void:
+	var pill := PanelContainer.new()
+	var bd := UITheme.ACCENT_BLUE if tag == "E1" else UITheme.ACCENT_ORANGE
+	pill.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.98, 0.985, 0.995), bd, 10, 1, 10, 5))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	pill.add_child(row)
+
+	var dot := CoatDotControl.new()
+	dot.coat_key = str(c["phenotype"]["coat"])
+	dot.custom_minimum_size = Vector2(14, 14)
+	row.add_child(dot)
+
+	var lbl := Label.new()
+	lbl.text = "%s %s (%s)" % [tag, str(c["name"]), GeneticsEngine.format_creature_genotype(c, _trait_keys)]
+	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_color_override("font_color", UITheme.TEXT_DARK)
+	row.add_child(lbl)
+	host.add_child(pill)
 
 
 func _rebuild_mode_bar() -> void:
@@ -240,7 +271,7 @@ func _rebuild_mode_bar() -> void:
 	if _allowed_traits.has("tail"):
 		presets.append({"label": "Schwanz (4)", "mode": "single", "traits": ["tail"]})
 	if _allowed_traits.has("coat") and _allowed_traits.has("ears"):
-		presets.append({"label": "2x getrennte 4er (einfach)", "mode": "split_2x4", "traits": ["coat", "ears"]})
+		presets.append({"label": "2x getrennte 4er", "mode": "split_2x4", "traits": ["coat", "ears"]})
 		presets.append({"label": "Fell + Ohren (16)", "mode": "dihybrid_16", "traits": ["coat", "ears"]})
 	if _allowed_traits.has("coat") and _allowed_traits.has("tail"):
 		presets.append({"label": "Fell + Schwanz (16)", "mode": "dihybrid_16", "traits": ["coat", "tail"]})
@@ -249,7 +280,7 @@ func _rebuild_mode_bar() -> void:
 	for p in presets:
 		var btn := Button.new()
 		btn.text = str(p["label"])
-		btn.custom_minimum_size = Vector2(0, 32)
+		btn.custom_minimum_size = Vector2(0, 30)
 		btn.add_theme_font_size_override("font_size", 12)
 		var pmode: String = str(p["mode"])
 		var ptrs: Array = p["traits"]
@@ -260,6 +291,7 @@ func _rebuild_mode_bar() -> void:
 			AudioMgr.play_sfx("ui_click")
 			_view_mode = pmode
 			_trait_keys = ptrs.duplicate()
+			_rebuild_parents_row()
 			_rebuild_mode_bar()
 			_rebuild_all_grids()
 		)
@@ -290,6 +322,7 @@ func _rebuild_all_grids() -> void:
 		ch.queue_free()
 	_subgrids.clear()
 	_is_solved = false
+	_update_done_button(false)
 
 	var is_mystery := _has_hidden_in_active_traits()
 	_mystery_bar.visible = is_mystery
@@ -306,12 +339,6 @@ func _rebuild_all_grids() -> void:
 	var eff_a := _make_effective_parent(_parent_a)
 	var eff_b := _make_effective_parent(_parent_b)
 
-	var geno_a := GeneticsEngine.format_creature_genotype(_parent_a, _trait_keys)
-	var geno_b := GeneticsEngine.format_creature_genotype(_parent_b, _trait_keys)
-	_subtitle_lbl.text = "Eltern: E1 %s (%s)  x  E2 %s (%s) — Ziehe die Allel-Chips per Drag & Drop in die Felder (oder tippe sie an)!" % [
-		str(_parent_a["name"]), geno_a, str(_parent_b["name"]), geno_b
-	]
-
 	var grid_trait_lists: Array = []
 	if _view_mode == "split_2x4" and _trait_keys.size() >= 2:
 		grid_trait_lists.append([str(_trait_keys[0])])
@@ -323,9 +350,7 @@ func _rebuild_all_grids() -> void:
 		var tlist: Array = grid_trait_lists[g_idx]
 		_build_single_subgrid(g_idx, eff_a, eff_b, tlist)
 
-	_feedback_lbl.text = "Tipp: Wähle unten einfach den passenden Allel-Chip für das gold markierte Feld!"
-	_feedback_lbl.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
-	_result_lbl.text = ""
+	_status_lbl.text = ""
 	_advance_to_next_empty_slot()
 
 
@@ -343,11 +368,7 @@ func _build_single_subgrid(g_idx: int, eff_a: Dictionary, eff_b: Dictionary, tli
 	if _view_mode == "split_2x4":
 		var tl := Label.new()
 		var tname := "Fellfarbe" if str(tlist[0]) == "coat" else ("Ohrenform" if str(tlist[0]) == "ears" else "Schwanzform")
-		tl.text = "%s (%s x %s)" % [
-			tname,
-			GeneticsEngine.format_creature_genotype(_parent_a, tlist),
-			GeneticsEngine.format_creature_genotype(_parent_b, tlist),
-		]
+		tl.text = tname
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tl.add_theme_font_size_override("font_size", 13)
 		tl.add_theme_color_override("font_color", UITheme.ACCENT_BLUE)
@@ -355,13 +376,13 @@ func _build_single_subgrid(g_idx: int, eff_a: Dictionary, eff_b: Dictionary, tli
 
 	var gc := GridContainer.new()
 	gc.columns = n_cols + 1
-	gc.add_theme_constant_override("h_separation", 5)
-	gc.add_theme_constant_override("v_separation", 5)
+	gc.add_theme_constant_override("h_separation", 6)
+	gc.add_theme_constant_override("v_separation", 6)
 	wrap.add_child(gc)
 
 	var compact := (n_cols > 2 or _view_mode == "split_2x4")
-	var cell_sz := Vector2(106, 54) if compact else Vector2(146, 68)
-	var hdr_sz := Vector2(106, 38) if compact else Vector2(146, 44)
+	var cell_sz := Vector2(98, 52) if compact else Vector2(142, 66)
+	var hdr_sz := Vector2(98, 36) if compact else Vector2(142, 42)
 
 	var sg := {
 		"grid_idx": g_idx,
@@ -379,10 +400,9 @@ func _build_single_subgrid(g_idx: int, eff_a: Dictionary, eff_b: Dictionary, tli
 	for _i in range(n_rows): sg["row_values"].append("")
 	for _j in range(n_cols): sg["col_values"].append("")
 
-	# Ecke oben links
 	var corner := PanelContainer.new()
 	corner.custom_minimum_size = hdr_sz
-	corner.add_theme_stylebox_override("panel", UITheme.make_box(UITheme.BG_PANEL_DARK, UITheme.BORDER_SOFT, 8, 1, 4, 4))
+	corner.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.95, 0.96, 0.98), UITheme.BORDER_SOFT, 8, 1, 4, 4))
 	var clbl := Label.new()
 	clbl.text = "E1 \\ E2"
 	clbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -391,7 +411,6 @@ func _build_single_subgrid(g_idx: int, eff_a: Dictionary, eff_b: Dictionary, tli
 	corner.add_child(clbl)
 	gc.add_child(corner)
 
-	# Spaltenköpfe (E2) – Drop-Target!
 	for c in range(n_cols):
 		var b := PunnettDropButton.new()
 		b.setup_drop(self, g_idx, "col", -1, c)
@@ -406,7 +425,6 @@ func _build_single_subgrid(g_idx: int, eff_a: Dictionary, eff_b: Dictionary, tli
 		sg["col_btns"].append(b)
 		gc.add_child(b)
 
-	# Zeilen (E1 + Innenfelder) – Drop-Targets!
 	for r in range(n_rows):
 		var rb := PunnettDropButton.new()
 		rb.setup_drop(self, g_idx, "row", r, -1)
@@ -446,7 +464,6 @@ func _select_slot(g_idx: int, kind: String, r: int, c: int) -> void:
 
 
 func _advance_to_next_empty_slot() -> void:
-	# Zuerst leere Rand-Keimzellen (E1, dann E2), danach leere Innenfelder!
 	for g_idx in range(_subgrids.size()):
 		var sg: Dictionary = _subgrids[g_idx]
 		var rvals: Array = sg["row_values"]
@@ -471,11 +488,26 @@ func _advance_to_next_empty_slot() -> void:
 					_select_slot(g_idx, "cell", r, c)
 					return
 
-	# Alles ausgefüllt!
 	_active_slot = {}
 	_refresh_grid_visuals()
 	_rebuild_chip_bar()
 	_on_all_cells_completed()
+
+
+func _chip_style_for_allele(txt: String, tlist: Array) -> Dictionary:
+	## Färbt Allel-Chips passend zum Merkmal (F blau, f gelb/gold, Grün/Gefleckt entsprechend!)
+	if tlist.has("coat"):
+		if txt == "F" or txt == "F¹" or txt == "FB" or txt.begins_with("FF") or txt.begins_with("F¹F¹") or txt.begins_with("FBFB"):
+			return {"bg": GeneticsEngine.COLOR_BLUE, "fg": Color(1, 1, 1, 1)}
+		elif txt == "f" or txt == "F²" or txt == "FG" or txt.begins_with("ff") or txt.begins_with("F²F²") or txt.begins_with("FGFG"):
+			return {"bg": GeneticsEngine.COLOR_YELLOW, "fg": UITheme.TEXT_DARK}
+		elif txt.begins_with("F¹F²"):
+			return {"bg": GeneticsEngine.COLOR_GREEN, "fg": Color(1, 1, 1, 1)}
+		elif txt.begins_with("FBFG"):
+			return {"bg": Color(0.58, 0.72, 0.44, 1.0), "fg": UITheme.TEXT_DARK}
+		elif txt.begins_with("Ff"):
+			return {"bg": GeneticsEngine.COLOR_BLUE.lightened(0.08), "fg": Color(1, 1, 1, 1)}
+	return {"bg": UITheme.ACCENT_BLUE, "fg": Color(1, 1, 1, 1)}
 
 
 func _rebuild_chip_bar() -> void:
@@ -483,7 +515,7 @@ func _rebuild_chip_bar() -> void:
 		ch.queue_free()
 
 	if _active_slot.is_empty():
-		_chip_prompt_lbl.text = "Kreuzungsquadrat vollständig gelöst! Du kannst jetzt züchten und die Live-Zähler vergleichen."
+		_chip_prompt_lbl.text = "Alle Felder ausgefüllt! Klicke unten rechts auf „Fertig & Züchten!“."
 		return
 
 	var g_idx: int = int(_active_slot["grid_idx"])
@@ -494,17 +526,16 @@ func _rebuild_chip_bar() -> void:
 	var tlist: Array = sg["trait_keys"]
 
 	if kind == "row" or kind == "col":
-		var who := "E1 (%s)" % str(_parent_a["name"]) if kind == "row" else "E2 (%s)" % str(_parent_b["name"])
+		var who := "E1 %s" % str(_parent_a["name"]) if kind == "row" else "E2 %s" % str(_parent_b["name"])
 		var geno_s := GeneticsEngine.format_creature_genotype(sg["eff_a"] if kind == "row" else sg["eff_b"], tlist)
-		_chip_prompt_lbl.text = "Schritt 1 (Keimzelle): Ziehe oder tippe die passende Erbanlage von %s [%s]:" % [who, geno_s]
+		_chip_prompt_lbl.text = "Schritt 1: Ziehe oder tippe die Keimzelle für %s (%s)" % [who, geno_s]
 
-		var chip_opts := _all_possible_gamete_chips(tlist)
-		for chip_txt in chip_opts:
+		for chip_txt in _all_possible_gamete_chips(tlist):
+			var st := _chip_style_for_allele(chip_txt, tlist)
 			var b := DraggableAlleleChip.new()
-			b.setup_chip("header", chip_txt, UITheme.ACCENT_BLUE if kind == "row" else UITheme.ACCENT_ORANGE)
+			b.setup_chip("header", chip_txt, st["bg"], st["fg"])
 			b.custom_minimum_size = Vector2(78, 40)
 			b.add_theme_font_size_override("font_size", 14)
-			UITheme.style_primary_button(b, UITheme.ACCENT_BLUE if kind == "row" else UITheme.ACCENT_ORANGE)
 			var chosen: String = chip_txt
 			b.pressed.connect(func() -> void: _try_place_header_chip(g_idx, kind, r, c, chosen))
 			_chip_bar.add_child(b)
@@ -512,20 +543,14 @@ func _rebuild_chip_bar() -> void:
 		var rval := str(sg["row_values"][r])
 		var cval := str(sg["col_values"][c])
 		if rval == "" or cval == "":
-			_chip_prompt_lbl.text = "Setze zuerst die beiden Rand-Keimzellen für diese Zeile (E1) und Spalte (E2) ein!"
-			var fix_btn := Button.new()
-			fix_btn.text = "Zur fehlenden Keimzelle springen"
-			fix_btn.custom_minimum_size = Vector2(230, 38)
-			UITheme.style_primary_button(fix_btn, UITheme.ACCENT_BLUE)
-			fix_btn.pressed.connect(_advance_to_next_empty_slot)
-			_chip_bar.add_child(fix_btn)
+			_chip_prompt_lbl.text = "Schritt 1: Setze zuerst die beiden Rand-Keimzellen ein."
 			return
 
-		_chip_prompt_lbl.text = "Schritt 2 (Kombinieren): Ziehe oder tippe die passende Kombination für  E1 [%s] + E2 [%s]:" % [rval, cval]
-		var combo_opts := _all_possible_cell_chips(sg, tlist)
-		for combo_txt in combo_opts:
+		_chip_prompt_lbl.text = "Schritt 2: Ziehe oder tippe die Kombination für E1 [%s] + E2 [%s]" % [rval, cval]
+		for combo_txt in _all_possible_cell_chips(sg, tlist):
+			var st := _chip_style_for_allele(combo_txt, tlist)
 			var b := DraggableAlleleChip.new()
-			b.setup_chip("cell", combo_txt, UITheme.ACCENT_BLUE)
+			b.setup_chip("cell", combo_txt, st["bg"], st["fg"])
 			b.custom_minimum_size = Vector2(90, 40)
 			b.add_theme_font_size_override("font_size", 13)
 			var chosen: String = combo_txt
@@ -560,8 +585,6 @@ func _all_possible_cell_chips(sg: Dictionary, tlist: Array) -> Array[String]:
 		for p in pairs:
 			out.append(GeneticsEngine.format_pair(tk, p, _chapter_mode, false))
 		return out
-
-	# Bei 2 Merkmalen alle im Gitter vorkommenden Genotypen + 1-2 sinnvolle Alternativen
 	var cells: Array = sg["grid_data"]["cells"]
 	for row in cells:
 		for cell in row:
@@ -580,7 +603,6 @@ func _try_place_header_chip(g_idx: int, kind: String, r: int, c: int, chip_txt: 
 	var cur_vals: Array = sg["row_values"] if kind == "row" else sg["col_values"]
 	var slot_idx := r if kind == "row" else c
 
-	# Multi-Set der erwarteten Keimzellen-Strings berechnen (erlaubt freie Reihenfolge, z. B. F dann f ODER f dann F!)
 	var needed: Dictionary = {}
 	for g in expected_gametes:
 		var s := GeneticsEngine.format_gamete(g, tlist, _chapter_mode)
@@ -596,17 +618,15 @@ func _try_place_header_chip(g_idx: int, kind: String, r: int, c: int, chip_txt: 
 	if int(needed.get(chip_txt, 0)) > 0:
 		AudioMgr.play_sfx("select_pop")
 		cur_vals[slot_idx] = chip_txt
-		_feedback_lbl.text = "Super! Keimzelle '%s' eingesetzt." % chip_txt
-		_feedback_lbl.add_theme_color_override("font_color", UITheme.ACCENT_GREEN)
+		_status_lbl.text = ""
 		_advance_to_next_empty_slot()
 	else:
 		AudioMgr.play_sfx("plush_bounce")
-		_feedback_lbl.text = "Das passt nicht ganz: Prüfe den Genotyp des Elternteils – dieses Allel ist hier nicht (mehr) übrig!"
-		_feedback_lbl.add_theme_color_override("font_color", UITheme.ACCENT_RED)
+		_status_lbl.text = "Passt nicht zum Genotyp dieses Elternteils – versuch den anderen Chip!"
+		_status_lbl.add_theme_color_override("font_color", UITheme.ACCENT_RED)
 
 
 func _compute_expected_combo(tlist: Array, row_gamete_txt: String, col_gamete_txt: String) -> Dictionary:
-	# Parst die beiden gewählten Rand-Keimzellen zurück in rohe Allele und bildet kanonisches Paar
 	var ga := _parse_gamete_txt(tlist, row_gamete_txt)
 	var gb := _parse_gamete_txt(tlist, col_gamete_txt)
 	var geno := {
@@ -659,15 +679,13 @@ func _try_place_cell_chip(g_idx: int, r: int, c: int, chip_txt: String) -> void:
 	var exp := _compute_expected_combo(tlist, rval, cval)
 	if chip_txt == str(exp["label"]):
 		AudioMgr.play_sfx("select_pop")
-		var key := "%d_%d" % [r, c]
-		sg["cell_values"][key] = chip_txt
-		_feedback_lbl.text = "Richtig kombiniert: %s + %s = %s!" % [rval, cval, chip_txt]
-		_feedback_lbl.add_theme_color_override("font_color", UITheme.ACCENT_GREEN)
+		sg["cell_values"]["%d_%d" % [r, c]] = chip_txt
+		_status_lbl.text = ""
 		_advance_to_next_empty_slot()
 	else:
 		AudioMgr.play_sfx("plush_bounce")
-		_feedback_lbl.text = "Noch nicht ganz: Schau auf die markierte Zeile E1 (%s) und Spalte E2 (%s)!" % [rval, cval]
-		_feedback_lbl.add_theme_color_override("font_color", UITheme.ACCENT_RED)
+		_status_lbl.text = "Schau auf Zeile E1 (%s) und Spalte E2 (%s)!" % [rval, cval]
+		_status_lbl.add_theme_color_override("font_color", UITheme.ACCENT_RED)
 
 
 func _refresh_grid_visuals() -> void:
@@ -685,46 +703,49 @@ func _refresh_grid_visuals() -> void:
 		var cbtns: Array = sg["col_btns"]
 		var cell_vals: Dictionary = sg["cell_values"]
 		var cell_btns: Dictionary = sg["cell_btns"]
-
-		# Live-Zähler pro Genotyp-Label (nur wenn alle Felder gelöst)
 		var live_counts := _count_offspring_by_label(tlist)
 
 		for r in range(rbtns.size()):
-			var rb: Button = rbtns[r]
+			var rb: PunnettDropButton = rbtns[r]
 			var v := str(rvals[r])
+			rb.set_dot("", false)
 			rb.text = "E1: " + (v if v != "" else "?")
 			var is_hl: bool = (g_idx == act_g and ((act_kind == "row" and act_r == r) or (act_kind == "cell" and act_r == r)))
-			var bg := Color(1.0, 0.93, 0.65) if is_hl else (Color(0.78, 0.89, 1.0) if v != "" else Color(0.90, 0.95, 1.0))
+			var bg := Color(1.0, 0.94, 0.70) if is_hl else (Color(0.84, 0.92, 1.0) if v != "" else Color(0.94, 0.97, 1.0))
 			var bd := UITheme.ACCENT_GOLD if is_hl else UITheme.ACCENT_BLUE
 			rb.add_theme_stylebox_override("normal", UITheme.make_box(bg, bd, 8, 3 if is_hl else 2, 4, 4))
 
 		for c in range(cbtns.size()):
-			var cb: Button = cbtns[c]
+			var cb: PunnettDropButton = cbtns[c]
 			var v := str(cvals[c])
+			cb.set_dot("", false)
 			cb.text = "E2: " + (v if v != "" else "?")
 			var is_hl: bool = (g_idx == act_g and ((act_kind == "col" and act_c == c) or (act_kind == "cell" and act_c == c)))
-			var bg := Color(1.0, 0.93, 0.65) if is_hl else (Color(1.0, 0.88, 0.72) if v != "" else Color(1.0, 0.95, 0.86))
+			var bg := Color(1.0, 0.94, 0.70) if is_hl else (Color(1.0, 0.90, 0.76) if v != "" else Color(1.0, 0.96, 0.90))
 			var bd := UITheme.ACCENT_GOLD if is_hl else UITheme.ACCENT_ORANGE
 			cb.add_theme_stylebox_override("normal", UITheme.make_box(bg, bd, 8, 3 if is_hl else 2, 4, 4))
 
 		for r in range(rvals.size()):
 			for c in range(cvals.size()):
 				var key := "%d_%d" % [r, c]
-				var btn: Button = cell_btns[key]
+				var btn: PunnettDropButton = cell_btns[key]
 				var val := str(cell_vals.get(key, ""))
 				var is_active: bool = (g_idx == act_g and act_kind == "cell" and act_r == r and act_c == c)
 				if val == "":
+					btn.set_dot("", false)
 					btn.text = "?"
-					var bg := Color(1.0, 0.96, 0.82) if is_active else Color(1, 1, 1)
+					var bg := Color(1.0, 0.97, 0.85) if is_active else Color(0.985, 0.99, 0.995)
 					var bd := UITheme.ACCENT_GOLD if is_active else UITheme.BORDER_SOFT
 					btn.add_theme_stylebox_override("normal", UITheme.make_box(bg, bd, 8, 3 if is_active else 1, 4, 3))
-					btn.add_theme_color_override("font_color", UITheme.TEXT_DARK)
+					btn.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
 				else:
 					var combo := _compute_expected_combo(tlist, str(rvals[r]), str(cvals[c]))
-					var st := _style_for_pheno(combo["phenotype"], tlist)
+					var pheno: Dictionary = combo["phenotype"]
+					var st := _style_for_pheno(pheno, tlist)
 					var hit_n: int = int(live_counts.get(val, 0))
 					var cnt_tag := (" [x%d]" % hit_n) if (_offspring_list.size() > 0) else ""
-					btn.text = "%s%s\n%s" % [val, cnt_tag, str(st["badge"])]
+					btn.text = "%s%s\n   %s" % [val, cnt_tag, str(st["badge"])]
+					btn.set_dot(str(pheno["coat"]), tlist.has("coat"))
 					var bg: Color = st["bg"]
 					var bd: Color = UITheme.ACCENT_GOLD if is_active else bg.darkened(0.28)
 					btn.add_theme_stylebox_override("normal", UITheme.make_box(bg, bd, 8, 3 if is_active else 2, 4, 3))
@@ -742,33 +763,36 @@ func _count_offspring_by_label(tlist: Array) -> Dictionary:
 
 func _style_for_pheno(pheno: Dictionary, tlist: Array) -> Dictionary:
 	var badges: Array[String] = []
-	var bg := Color(0.92, 0.95, 0.98)
+	var bg := Color(0.93, 0.96, 0.99)
 	var text_col := UITheme.TEXT_DARK
-
 	if tlist.has("coat"):
 		var ck := str(pheno["coat"])
 		badges.append(GeneticsEngine.coat_short_label(ck))
 		match ck:
 			"blue":
-				bg = Color(0.24, 0.54, 0.86, 1.0)
-				text_col = Color(1, 1, 1, 1)
+				bg = Color(0.86, 0.93, 1.0, 1.0)
 			"yellow":
-				bg = Color(0.95, 0.80, 0.28, 1.0)
-				text_col = UITheme.TEXT_DARK
+				bg = Color(1.0, 0.96, 0.80, 1.0)
 			"green":
-				bg = Color(0.26, 0.68, 0.46, 1.0)
-				text_col = Color(1, 1, 1, 1)
+				bg = Color(0.86, 0.96, 0.90, 1.0)
 			"spotted":
-				bg = Color(0.66, 0.76, 0.50, 1.0)
-				text_col = UITheme.TEXT_DARK
+				bg = Color(0.92, 0.95, 0.86, 1.0)
 	if tlist.has("ears"):
-		var ek := str(pheno["ears"])
-		badges.append("Spitz" if ek == "pointy" else "Rund")
+		badges.append("Spitz" if str(pheno["ears"]) == "pointy" else "Rund")
 	if tlist.has("tail"):
-		var tk := str(pheno["tail"])
-		badges.append("Busch." if tk == "bushy" else "Glatt")
-
+		badges.append("Busch." if str(pheno["tail"]) == "bushy" else "Glatt")
 	return {"bg": bg, "text_col": text_col, "badge": " · ".join(badges)}
+
+
+func _update_done_button(solved: bool) -> void:
+	if _btn_done == null:
+		return
+	_btn_done.disabled = not solved
+	if solved:
+		UITheme.style_primary_button(_btn_done, UITheme.ACCENT_GREEN)
+	else:
+		_btn_done.add_theme_stylebox_override("disabled", UITheme.make_box(Color(0.88, 0.90, 0.92), Color(0.78, 0.82, 0.86), 10, 1, 12, 8))
+		_btn_done.add_theme_color_override("font_disabled_color", Color(0.54, 0.59, 0.65, 1.0))
 
 
 func _on_all_cells_completed() -> void:
@@ -776,9 +800,22 @@ func _on_all_cells_completed() -> void:
 		_is_solved = true
 		AudioMgr.play_sfx("predict_correct")
 		punnett_completed.emit()
-	_feedback_lbl.text = "Stark gelöst! Alle Felder stimmen – klicke auf 'Zurück zur Zucht' und vergleiche Theorie & Realität!"
-	_feedback_lbl.add_theme_color_override("font_color", UITheme.ACCENT_GREEN)
-	_show_distribution_summary()
+	_update_done_button(true)
+	_status_lbl.text = "Super! " + _short_distribution_text()
+	_status_lbl.add_theme_color_override("font_color", UITheme.ACCENT_GREEN)
+
+
+func _short_distribution_text() -> String:
+	var parts: Array[String] = []
+	if _subgrids.size() > 0:
+		var sg: Dictionary = _subgrids[0]
+		var tlist: Array = sg["trait_keys"]
+		var counts: Dictionary = sg["grid_data"]["counts"]
+		var total: int = int(sg["grid_data"]["total"])
+		for k in counts.keys():
+			var pct := int(round(float(counts[k]) * 100.0 / float(maxi(1, total))))
+			parts.append("%d %% %s" % [pct, _format_pheno_key(str(k), tlist)])
+	return " · ".join(parts)
 
 
 func _auto_fill_all() -> void:
@@ -802,24 +839,8 @@ func _auto_fill_all() -> void:
 
 
 func _check_solution() -> void:
-	# Kompatibilitäts-Helfer (wird auch im Smoke-Test aufgerufen)
 	if _is_solved:
 		_on_all_cells_completed()
-
-
-func _show_distribution_summary() -> void:
-	var lines: Array[String] = []
-	for sg in _subgrids:
-		var tlist: Array = sg["trait_keys"]
-		var counts: Dictionary = sg["grid_data"]["counts"]
-		var total: int = int(sg["grid_data"]["total"])
-		var parts: Array[String] = []
-		for k in counts.keys():
-			var cnt: int = int(counts[k])
-			var pct := int(round(float(cnt) * 100.0 / float(maxi(1, total))))
-			parts.append("[b]%s[/b]: %d/%d (%d %%)" % [_format_pheno_key(str(k), tlist), cnt, total, pct])
-		lines.append("[b]Theoretische Verteilung:[/b] " + " · ".join(parts))
-	_result_lbl.text = "\n".join(lines)
 
 
 func _format_pheno_key(pkey: String, tlist: Array) -> String:
@@ -851,30 +872,52 @@ func handle_drop_on_slot(g_idx: int, kind: String, r: int, c: int, data: Variant
 			var sg: Dictionary = _subgrids[g_idx]
 			if str(sg["row_values"][r]) == "" or str(sg["col_values"][c]) == "":
 				AudioMgr.play_sfx("ui_click")
-				_feedback_lbl.text = "Ziehe zuerst die beiden Rand-Keimzellen für E1 und E2 in diese Zeile/Spalte!"
-				_feedback_lbl.add_theme_color_override("font_color", UITheme.ACCENT_ORANGE)
+				_status_lbl.text = "Setze zuerst die beiden Rand-Keimzellen ein!"
+				_status_lbl.add_theme_color_override("font_color", UITheme.ACCENT_ORANGE)
 				return
 			_try_place_cell_chip(g_idx, r, c, chip_txt)
+
+
+class CoatDotControl extends Control:
+	var coat_key: String = "blue"
+
+	func _draw() -> void:
+		var r := minf(size.x, size.y) * 0.44
+		var c := size * 0.5
+		if coat_key == "spotted":
+			draw_circle(c, r, GeneticsEngine.COLOR_BLUE)
+			draw_circle(c + Vector2(r * 0.28, r * 0.20), r * 0.45, GeneticsEngine.COLOR_YELLOW)
+		else:
+			draw_circle(c, r, GeneticsEngine.coat_color(coat_key))
+		draw_arc(c, r, 0.0, TAU, 16, Color(0.16, 0.20, 0.26, 0.55), 1.2, true)
 
 
 class DraggableAlleleChip extends Button:
 	var chip_kind: String = "cell"
 	var chip_text: String = ""
-	var chip_color: Color = UITheme.ACCENT_BLUE
+	var chip_bg: Color = UITheme.ACCENT_BLUE
+	var chip_fg: Color = Color(1, 1, 1, 1)
 
-	func setup_chip(kind: String, txt: String, col: Color) -> void:
+	func setup_chip(kind: String, txt: String, bg: Color, fg: Color) -> void:
 		chip_kind = kind
 		chip_text = txt
-		chip_color = col
+		chip_bg = bg
+		chip_fg = fg
 		text = txt
+		add_theme_stylebox_override("normal", UITheme.make_box(bg, bg.darkened(0.22), 10, 2, 12, 6))
+		add_theme_stylebox_override("hover", UITheme.make_box(bg.lightened(0.08), bg.darkened(0.12), 10, 2, 12, 6))
+		add_theme_stylebox_override("pressed", UITheme.make_box(bg.darkened(0.08), bg.darkened(0.25), 10, 2, 12, 6))
+		add_theme_color_override("font_color", fg)
+		add_theme_color_override("font_hover_color", fg)
+		add_theme_color_override("font_pressed_color", fg)
 
 	func _get_drag_data(_at_position: Vector2) -> Variant:
 		var prev := PanelContainer.new()
-		prev.add_theme_stylebox_override("panel", UITheme.make_box(chip_color, chip_color.darkened(0.25), 10, 2, 14, 8))
+		prev.add_theme_stylebox_override("panel", UITheme.make_box(chip_bg, chip_bg.darkened(0.25), 10, 2, 14, 8))
 		var lbl := Label.new()
 		lbl.text = chip_text
 		lbl.add_theme_font_size_override("font_size", 15)
-		lbl.add_theme_color_override("font_color", Color(1, 1, 1, 1))
+		lbl.add_theme_color_override("font_color", chip_fg)
 		prev.add_child(lbl)
 		set_drag_preview(prev)
 		return {"kind": chip_kind, "text": chip_text}
@@ -886,6 +929,8 @@ class PunnettDropButton extends Button:
 	var _kind: String = "cell"
 	var _r: int = -1
 	var _c: int = -1
+	var _dot_coat: String = ""
+	var _show_dot: bool = false
 
 	func setup_drop(modal: PunnettModal, g_idx: int, kind: String, r: int, c: int) -> void:
 		_owner_modal = modal
@@ -893,6 +938,22 @@ class PunnettDropButton extends Button:
 		_kind = kind
 		_r = r
 		_c = c
+
+	func set_dot(coat_key: String, show: bool) -> void:
+		_dot_coat = coat_key
+		_show_dot = show
+		queue_redraw()
+
+	func _draw() -> void:
+		if _show_dot:
+			var c := Vector2(22.0, size.y * 0.67)
+			var r := 6.0
+			if _dot_coat == "spotted":
+				draw_circle(c, r, GeneticsEngine.COLOR_BLUE)
+				draw_circle(c + Vector2(2.0, 1.5), 3.0, GeneticsEngine.COLOR_YELLOW)
+			else:
+				draw_circle(c, r, GeneticsEngine.coat_color(_dot_coat))
+			draw_arc(c, r, 0.0, TAU, 16, Color(0.16, 0.20, 0.26, 0.55), 1.1, true)
 
 	func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 		if not (data is Dictionary):
