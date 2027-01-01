@@ -101,6 +101,10 @@ var _pulse_time: float = 0.0
 var _toast_panel: PanelContainer
 var _toast_lbl: Label
 var _toast_timer: float = 0.0
+var _quick20_panel: PanelContainer
+var _quick20_title_lbl: Label
+var _quick20_chips_box: HBoxContainer
+var _quick20_sub_lbl: Label
 var _settings_overlay: Control
 var _chk_predictions: CheckBox
 var _chk_teacher_unlock: CheckBox
@@ -266,6 +270,63 @@ func _build_ui() -> void:
 	_center_3d_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_center_3d_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center_col.add_child(_center_3d_space)
+
+	# Kompaktes Ergebnis-Banner für +20 Statistik-Test (Vorschlag A)
+	_quick20_panel = PanelContainer.new()
+	_quick20_panel.visible = false
+	_quick20_panel.add_theme_stylebox_override("panel", UITheme.make_box(Color(1.0, 1.0, 1.0, 0.97), UITheme.ACCENT_BLUE, 14, 2, 16, 12))
+	var q20_v := VBoxContainer.new()
+	q20_v.add_theme_constant_override("separation", 8)
+	_quick20_panel.add_child(q20_v)
+
+	var q20_hdr := HBoxContainer.new()
+	q20_hdr.add_theme_constant_override("separation", 8)
+	q20_v.add_child(q20_hdr)
+	_quick20_title_lbl = Label.new()
+	_quick20_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quick20_title_lbl.add_theme_font_size_override("font_size", 14)
+	_quick20_title_lbl.add_theme_color_override("font_color", UITheme.ACCENT_BLUE)
+	q20_hdr.add_child(_quick20_title_lbl)
+
+	var q20_close := Button.new()
+	q20_close.text = "X"
+	q20_close.custom_minimum_size = Vector2(28, 28)
+	q20_close.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		_quick20_panel.visible = false
+	)
+	q20_hdr.add_child(q20_close)
+
+	_quick20_chips_box = HBoxContainer.new()
+	_quick20_chips_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_quick20_chips_box.add_theme_constant_override("separation", 10)
+	q20_v.add_child(_quick20_chips_box)
+
+	var q20_foot := HBoxContainer.new()
+	q20_foot.add_theme_constant_override("separation", 10)
+	q20_v.add_child(q20_foot)
+	_quick20_sub_lbl = Label.new()
+	_quick20_sub_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quick20_sub_lbl.add_theme_font_size_override("font_size", 11)
+	_quick20_sub_lbl.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
+	q20_foot.add_child(_quick20_sub_lbl)
+
+	var q20_stats_btn := Button.new()
+	q20_stats_btn.text = "Statistik öffnen"
+	q20_stats_btn.custom_minimum_size = Vector2(118, 30)
+	q20_stats_btn.add_theme_font_size_override("font_size", 12)
+	UITheme.style_primary_button(q20_stats_btn, UITheme.ACCENT_BLUE)
+	q20_stats_btn.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		if _right_collapsed:
+			_right_collapsed = false
+			_right_panel.visible = true
+			_right_toggle_icon.set_icon("chevron_right")
+		_switch_right_tab("stats")
+		_quick20_panel.visible = false
+	)
+	q20_foot.add_child(q20_stats_btn)
+	center_col.add_child(_quick20_panel)
 
 	# Toast-Feedback direkt über dem Zucht-Deck
 	_toast_panel = PanelContainer.new()
@@ -844,16 +905,18 @@ func _build_breeding_deck() -> Control:
 
 	h.add_child(VSeparator.new())
 
-	# Wurfgröße: 1 Ei / 4er / +20
+	# Wurfgröße: 1 Ei / 4er / +20 Statistik
 	var lbox := HBoxContainer.new()
 	lbox.add_theme_constant_override("separation", 4)
 	h.add_child(lbox)
-	for entry in [[1, "1 Ei"], [4, "4er-Wurf"], [20, "+20 Schnell"]]:
+	for entry in [[1, "1 Ei"], [4, "4er-Wurf"], [20, "+20 Statistik"]]:
 		var sz_val: int = int(entry[0])
 		var lb := Button.new()
 		lb.text = str(entry[1])
-		lb.custom_minimum_size = Vector2(78, 44)
+		lb.custom_minimum_size = Vector2(96 if sz_val == 20 else 78, 44)
 		lb.add_theme_font_size_override("font_size", 12)
+		if sz_val == 20:
+			lb.tooltip_text = "Simuliert 20 Nachkommen sofort für Statistik & Archiv (ohne das 3D-Gehege zu überfüllen)."
 		lb.pressed.connect(func() -> void:
 			AudioMgr.play_sfx("ui_click")
 			litter_size = sz_val
@@ -1176,6 +1239,8 @@ func _load_active_order(order_id: String) -> void:
 	selected_creature_id = int(creatures[0]["id"]) if creatures.size() > 0 else -1
 	if _order_hint_lbl:
 		_order_hint_lbl.visible = false
+	if _quick20_panel:
+		_quick20_panel.visible = false
 	stage.clear_all_rigs()
 	_sync_stage()
 
@@ -1199,6 +1264,8 @@ func _load_free_lab(chapter_id: String) -> void:
 	parent_a_id = int(creatures[0]["id"]) if creatures.size() > 0 else -1
 	parent_b_id = int(creatures[1]["id"]) if creatures.size() > 1 else -1
 	selected_creature_id = parent_a_id
+	if _quick20_panel:
+		_quick20_panel.visible = false
 	_enforce_stage_limit()
 	stage.clear_all_rigs()
 	_sync_stage()
@@ -1570,18 +1637,56 @@ func _execute_breeding(pa: Dictionary, pb: Dictionary) -> void:
 		batch.append(child)
 
 	if litter_size >= 20:
-		# +20 Schnellzucht: direkt auswerten, nur 2 Repräsentanten auf Bühne holen, übrige sauber ins Archiv!
+		# +20 Statistik-Test (Vorschlag A): Alle 20 Nachkommen direkt in Statistik & Archiv,
+		# kein Überfüllen der 3D-Wiese + transparentes Ergebnis-Banner mit Farb-Badges!
 		AudioMgr.play_sfx("egg_hatch")
 		for idx in range(batch.size()):
-			if idx >= 2:
-				batch[idx]["archived"] = true
+			batch[idx]["archived"] = true
 			creatures.append(batch[idx])
-		_enforce_stage_limit()
-		_finalize_hatch(batch)
+		_show_quick20_banner(pa, pb, batch)
+		_finalize_hatch(batch, true)
 	else:
 		# 1 Ei oder 4er-Wurf mit 3D-Ei-Animation im Nest!
+		if _quick20_panel:
+			_quick20_panel.visible = false
 		_btn_breed.disabled = true
 		stage.start_egg_hatch(batch)
+
+
+func _show_quick20_banner(pa: Dictionary, pb: Dictionary, batch: Array) -> void:
+	if _quick20_panel == null or _quick20_chips_box == null:
+		return
+	for ch in _quick20_chips_box.get_children():
+		ch.queue_free()
+
+	_quick20_title_lbl.text = "+%d Statistik-Test: %s × %s" % [batch.size(), str(pa["name"]), str(pb["name"])]
+
+	var counts: Dictionary = {}
+	for b in batch:
+		var ck := str(b["phenotype"]["coat"])
+		counts[ck] = int(counts.get(ck, 0)) + 1
+
+	var order := ["blue", "green", "spotted", "yellow"]
+	for ck in order:
+		if not counts.has(ck):
+			continue
+		var cnt := int(counts[ck])
+		var pct := int(round(float(cnt) * 100.0 / float(maxi(1, batch.size()))))
+		var chip := PanelContainer.new()
+		chip.add_theme_stylebox_override("panel", UITheme.make_box(Color(0.96, 0.98, 1.0), UITheme.BORDER_SOFT, 10, 1, 10, 6))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		row.add_child(UITheme.make_coat_swatch(ck, Vector2(16, 16)))
+		var lbl := Label.new()
+		lbl.text = "%s: %d× (%d %%)" % [GeneticsEngine.coat_short_label(ck), cnt, pct]
+		lbl.add_theme_font_size_override("font_size", 13)
+		lbl.add_theme_color_override("font_color", UITheme.TEXT_DARK)
+		row.add_child(lbl)
+		chip.add_child(row)
+		_quick20_chips_box.add_child(chip)
+
+	_quick20_sub_lbl.text = "Alle %d Nachkommen wurden direkt in Statistik & Gehege-Archiv erfasst (3D-Gehege bleibt übersichtlich)." % batch.size()
+	_quick20_panel.visible = true
 
 
 func _on_eggs_hatched(offspring_list: Array) -> void:
@@ -1589,11 +1694,11 @@ func _on_eggs_hatched(offspring_list: Array) -> void:
 	for child in offspring_list:
 		creatures.append(child)
 	_enforce_stage_limit(int(offspring_list[-1]["id"]) if offspring_list.size() > 0 else -1)
-	_finalize_hatch(offspring_list)
+	_finalize_hatch(offspring_list, false)
 
 
-func _finalize_hatch(batch: Array) -> void:
-	if batch.size() > 0:
+func _finalize_hatch(batch: Array, is_quick20: bool = false) -> void:
+	if not is_quick20 and batch.size() > 0:
 		selected_creature_id = int(batch[0]["id"])
 	_sync_stage()
 	_save_free_lab_roster()
@@ -2452,11 +2557,12 @@ func _run_smoke_test() -> void:
 	_on_breed_pressed()
 	_on_breed_pressed()
 	assert(creatures.size() == 43, "Nach 2x +20 bei 3 Starttieren müssen 43 Tiere existieren")
+	assert(_quick20_panel.visible, "+20 Statistik-Ergebnisbanner muss sichtbar sein")
 	var vis_cnt := 0
 	for c in creatures:
 		if not bool(c.get("archived", false)):
 			vis_cnt += 1
-	assert(vis_cnt <= DioramaStage.MAX_VISIBLE_CREATURES, "Max. 15 aktive 3D-Kreaturen erlaubt")
+	assert(vis_cnt == 3, "+20 Statistik darf keine zusätzlichen 3D-Modelle auf die Wiese stellen (ist %d)" % vis_cnt)
 	# 5. Alle Modals & Freies Labor prüfen
 	_on_open_punnett()
 	_punnett_modal._auto_fill_all()
