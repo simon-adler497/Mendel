@@ -66,6 +66,8 @@ var _fl_coat_opt: OptionButton
 var _fl_ears_opt: OptionButton
 var _fl_tail_opt: OptionButton
 var _fl_mystery_chk: CheckBox
+var _fl_reset_btn: Button
+var _fl_reset_confirm_box: VBoxContainer
 
 # Rechte Spalte (Steckbrief + Diagnose + Live-Statistik + Archiv)
 var _profile_title_lbl: Label
@@ -558,9 +560,9 @@ func _build_left_panel() -> Control:
 	flv.add_child(fl_sub)
 
 	_fl_coat_opt = OptionButton.new()
-	_fl_coat_opt.add_item("Fell: Reinerbig Blau (FF / F¹F¹ / FBFB)", 0)
-	_fl_coat_opt.add_item("Fell: Mischerbig (Ff / F¹F² / FBFG)", 1)
-	_fl_coat_opt.add_item("Fell: Reinerbig Gelb (ff / F²F² / FGFG)", 2)
+	_fl_coat_opt.add_item("Fell: Reinerbig Blau (FF)", 0)
+	_fl_coat_opt.add_item("Fell: Mischerbig Blau (Ff)", 1)
+	_fl_coat_opt.add_item("Fell: Reinerbig Gelb (ff)", 2)
 	flv.add_child(_fl_coat_opt)
 
 	_fl_ears_opt = OptionButton.new()
@@ -577,6 +579,7 @@ func _build_left_panel() -> Control:
 
 	_fl_mystery_chk = CheckBox.new()
 	_fl_mystery_chk.text = "Als Geheimnis-Tier (?) verstecken"
+	_fl_mystery_chk.tooltip_text = "Versteckt den Genotyp des Tieres – ideal für Test- und Rückkreuzungen."
 	_fl_mystery_chk.add_theme_font_size_override("font_size", 12)
 	flv.add_child(_fl_mystery_chk)
 
@@ -587,11 +590,68 @@ func _build_left_panel() -> Control:
 	fl_add_btn.pressed.connect(_on_freelab_add_custom)
 	flv.add_child(fl_add_btn)
 
-	var fl_reset_btn := Button.new()
-	fl_reset_btn.text = "Labor-Gehege zurücksetzen"
-	fl_reset_btn.custom_minimum_size = Vector2(0, 36)
-	fl_reset_btn.pressed.connect(_on_freelab_reset)
-	_freelab_card.add_child(fl_reset_btn)
+	# Deutlicher Abstand + feine Trennlinie vor dem dezenten Reset-Button
+	var fl_reset_wrap := VBoxContainer.new()
+	fl_reset_wrap.add_theme_constant_override("separation", 6)
+	var fl_reset_spacer := Control.new()
+	fl_reset_spacer.custom_minimum_size = Vector2(0, 8)
+	fl_reset_wrap.add_child(fl_reset_spacer)
+	var fl_sep := HSeparator.new()
+	fl_sep.modulate = Color(1, 1, 1, 0.55)
+	fl_reset_wrap.add_child(fl_sep)
+
+	_fl_reset_btn = Button.new()
+	_fl_reset_btn.text = "Labor-Gehege zurücksetzen"
+	_fl_reset_btn.custom_minimum_size = Vector2(0, 30)
+	_fl_reset_btn.add_theme_font_size_override("font_size", 12)
+	_fl_reset_btn.add_theme_stylebox_override("normal", UITheme.make_box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 8, 0, 8, 4))
+	_fl_reset_btn.add_theme_stylebox_override("hover", UITheme.make_box(Color(0.86, 0.28, 0.26, 0.09), Color(0.86, 0.28, 0.26, 0.25), 8, 1, 8, 4))
+	_fl_reset_btn.add_theme_stylebox_override("pressed", UITheme.make_box(Color(0.86, 0.28, 0.26, 0.16), Color(0.86, 0.28, 0.26, 0.35), 8, 1, 8, 4))
+	_fl_reset_btn.add_theme_color_override("font_color", Color(0.62, 0.34, 0.34, 0.92))
+	_fl_reset_btn.add_theme_color_override("font_hover_color", UITheme.ACCENT_RED)
+	_fl_reset_btn.add_theme_color_override("font_pressed_color", UITheme.ACCENT_RED)
+	_fl_reset_btn.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		_fl_reset_btn.visible = false
+		_fl_reset_confirm_box.visible = true
+	)
+	fl_reset_wrap.add_child(_fl_reset_btn)
+
+	_fl_reset_confirm_box = VBoxContainer.new()
+	_fl_reset_confirm_box.visible = false
+	_fl_reset_confirm_box.add_theme_constant_override("separation", 5)
+	var fl_conf_lbl := Label.new()
+	fl_conf_lbl.text = "Labor-Gehege wirklich zurücksetzen?"
+	fl_conf_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	fl_conf_lbl.add_theme_font_size_override("font_size", 11)
+	fl_conf_lbl.add_theme_color_override("font_color", UITheme.ACCENT_RED)
+	_fl_reset_confirm_box.add_child(fl_conf_lbl)
+
+	var fl_conf_row := HBoxContainer.new()
+	fl_conf_row.add_theme_constant_override("separation", 6)
+	var fl_conf_yes := Button.new()
+	fl_conf_yes.text = "Ja, leeren"
+	fl_conf_yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fl_conf_yes.custom_minimum_size = Vector2(0, 30)
+	fl_conf_yes.add_theme_font_size_override("font_size", 11)
+	UITheme.style_primary_button(fl_conf_yes, UITheme.ACCENT_RED)
+	fl_conf_yes.pressed.connect(_on_freelab_reset)
+	fl_conf_row.add_child(fl_conf_yes)
+
+	var fl_conf_no := Button.new()
+	fl_conf_no.text = "Abbrechen"
+	fl_conf_no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fl_conf_no.custom_minimum_size = Vector2(0, 30)
+	fl_conf_no.add_theme_font_size_override("font_size", 11)
+	fl_conf_no.pressed.connect(func() -> void:
+		AudioMgr.play_sfx("ui_click")
+		_fl_reset_confirm_box.visible = false
+		_fl_reset_btn.visible = true
+	)
+	fl_conf_row.add_child(fl_conf_no)
+	_fl_reset_confirm_box.add_child(fl_conf_row)
+	fl_reset_wrap.add_child(_fl_reset_confirm_box)
+	_freelab_card.add_child(fl_reset_wrap)
 
 	return panel
 
@@ -1151,7 +1211,7 @@ func _save_free_lab_roster() -> void:
 
 func _on_chapter_clicked(chapter_id: String) -> void:
 	AudioMgr.play_sfx("ui_click")
-	if not campaign.is_chapter_unlocked(chapter_id):
+	if campaign.game_mode != "free_lab" and not campaign.is_chapter_unlocked(chapter_id):
 		_show_toast("[Zu] " + campaign.chapter_unlock_hint(chapter_id), 4.5)
 		return
 	if campaign.game_mode == "free_lab":
@@ -1170,11 +1230,17 @@ func _set_game_mode(mode: String) -> void:
 	if mode == "free_lab":
 		_load_free_lab(campaign.active_chapter_id)
 	else:
-		var ch_orders := campaign.get_orders_for_chapter(campaign.active_chapter_id)
+		# Falls im Freien Labor ein noch gesperrtes Kapitel gewählt war, zurück in ein freigeschaltetes Kapitel wechseln
+		var target_ch := campaign.active_chapter_id
+		if not campaign.is_chapter_unlocked(target_ch):
+			var prev_ord := campaign.get_order(campaign.active_order_id)
+			var prev_ch := str(prev_ord.get("chapter", GeneticsEngine.CHAPTER_DOM_REC))
+			target_ch = prev_ch if campaign.is_chapter_unlocked(prev_ch) else GeneticsEngine.CHAPTER_DOM_REC
+		var ch_orders := campaign.get_orders_for_chapter(target_ch)
 		var target_id := campaign.active_order_id
 		var ok := false
 		for o in ch_orders:
-			if str(o["id"]) == target_id:
+			if str(o["id"]) == target_id and campaign.is_order_unlocked(target_id):
 				ok = true
 				break
 		if not ok and ch_orders.size() > 0:
@@ -1760,6 +1826,10 @@ func _on_freelab_add_custom() -> void:
 
 func _on_freelab_reset() -> void:
 	AudioMgr.play_sfx("ui_click")
+	if _fl_reset_confirm_box != null:
+		_fl_reset_confirm_box.visible = false
+	if _fl_reset_btn != null:
+		_fl_reset_btn.visible = true
 	campaign.free_lab_rosters.erase(campaign.active_chapter_id)
 	_load_free_lab(campaign.active_chapter_id)
 	_refresh_all_ui()
@@ -1814,13 +1884,17 @@ func _refresh_header() -> void:
 		var ch_id := str(ch["id"])
 		var b: Button = _chapter_buttons[ch_id]
 		var lock_ic: UITheme.VectorIconControl = _chapter_lock_icons[ch_id]
-		var unlocked := campaign.is_chapter_unlocked(ch_id)
+		var is_freelab := (campaign.game_mode == "free_lab")
+		var unlocked := is_freelab or campaign.is_chapter_unlocked(ch_id)
 		var done_n := campaign.get_completed_count_in_chapter(ch_id)
 		var total_n := campaign.get_orders_for_chapter(ch_id).size()
 		lock_ic.visible = not unlocked
 		b.disabled = not unlocked
 		var pad := "     " if not unlocked else ""
-		b.text = "%s%s (%d/%d)" % [pad, str(ch["short_title"]), done_n, total_n]
+		if is_freelab:
+			b.text = str(ch["short_title"])
+		else:
+			b.text = "%s%s (%d/%d)" % [pad, str(ch["short_title"]), done_n, total_n]
 		if unlocked:
 			UITheme.style_header_pill(b, ch_id == campaign.active_chapter_id, UITheme.ACCENT_BLUE)
 			b.tooltip_text = campaign.get_text(ch, "title")
@@ -1852,10 +1926,32 @@ func _refresh_header() -> void:
 	_allele_legend_lbl.text = "  |  ".join(leg_parts)
 
 
+func _refresh_freelab_controls() -> void:
+	if _fl_coat_opt == null:
+		return
+	match campaign.active_chapter_id:
+		GeneticsEngine.CHAPTER_INTERMEDIATE:
+			_fl_coat_opt.set_item_text(0, "Fell: Reinerbig Blau (F¹F¹)")
+			_fl_coat_opt.set_item_text(1, "Fell: Mischerbig Grün (F¹F²)")
+			_fl_coat_opt.set_item_text(2, "Fell: Reinerbig Gelb (F²F²)")
+		GeneticsEngine.CHAPTER_CODOMINANT:
+			_fl_coat_opt.set_item_text(0, "Fell: Reinerbig Blau (FBFB)")
+			_fl_coat_opt.set_item_text(1, "Fell: Mischerbig Gefleckt (FBFG)")
+			_fl_coat_opt.set_item_text(2, "Fell: Reinerbig Gelb (FGFG)")
+		_:
+			_fl_coat_opt.set_item_text(0, "Fell: Reinerbig Blau (FF)")
+			_fl_coat_opt.set_item_text(1, "Fell: Mischerbig Blau (Ff)")
+			_fl_coat_opt.set_item_text(2, "Fell: Reinerbig Gelb (ff)")
+	if _fl_reset_confirm_box != null and _fl_reset_btn != null:
+		_fl_reset_confirm_box.visible = false
+		_fl_reset_btn.visible = true
+
+
 func _refresh_left_panel() -> void:
 	_campaign_card.visible = (campaign.game_mode == "campaign")
 	_freelab_card.visible = (campaign.game_mode == "free_lab")
 	if campaign.game_mode != "campaign":
+		_refresh_freelab_controls()
 		return
 
 	# Auftrags-Auswahlleiste (nur 1. Auftrag im Kapitel offen, weitere erst nach Abschluss des vorherigen!)
@@ -2393,6 +2489,16 @@ func _run_smoke_test() -> void:
 	assert(not campaign.is_order_unlocked("ord_02"), "Auftrag 2 muss anfangs gesperrt sein")
 	assert(not campaign.is_order_unlocked("ord_06"), "Auftrag 6 muss anfangs gesperrt sein")
 	assert(not campaign.is_chapter_unlocked(GeneticsEngine.CHAPTER_INTERMEDIATE), "Kapitel 2 muss anfangs gesperrt sein")
+	# 9. Freies Labor: alle 3 Kapitel wählbar, dynamisches Fell-Dropdown & sicherer Rückwechsel in Aufträge
+	_set_game_mode("free_lab")
+	assert(not (_chapter_buttons[GeneticsEngine.CHAPTER_CODOMINANT] as Button).disabled, "Im Freien Labor müssen alle 3 Kapitel frei wählbar sein")
+	assert(_fl_mystery_chk.tooltip_text.contains("Test- und Rückkreuzungen"), "Tooltip für Geheimnis-Tier muss gesetzt sein")
+	_on_chapter_clicked(GeneticsEngine.CHAPTER_INTERMEDIATE)
+	assert(_fl_coat_opt.get_item_text(0).contains("F¹F¹") and not _fl_coat_opt.get_item_text(0).contains("FBFB"), "Dropdown muss im Intermediär-Kapitel nur F¹F¹ zeigen")
+	_on_chapter_clicked(GeneticsEngine.CHAPTER_CODOMINANT)
+	assert(_fl_coat_opt.get_item_text(0).contains("FBFB") and not _fl_coat_opt.get_item_text(0).contains("F¹F¹"), "Dropdown muss im Kodominant-Kapitel nur FBFB zeigen")
+	_set_game_mode("campaign")
+	assert(campaign.active_chapter_id == GeneticsEngine.CHAPTER_DOM_REC, "Rückwechsel in Aufträge muss auf freigeschaltetes Kapitel zurückfallen")
 	campaign.record_order_completion("ord_01", 2)
 	assert(campaign.is_order_unlocked("ord_02"), "Nach Auftrag 1 muss Auftrag 2 frei sein")
 	assert(not campaign.is_order_unlocked("ord_03"), "Auftrag 3 muss noch gesperrt sein")

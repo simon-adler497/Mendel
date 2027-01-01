@@ -22,6 +22,7 @@ var fur_shader_mat: ShaderMaterial
 
 var _halo_mesh: MeshInstance3D
 var _status_label: Label3D
+var _status_label_base_y: float = 0.30
 var _phase: float = 0.0
 var _hop_timer: float = 0.0
 var _hop_duration: float = 0.42
@@ -186,10 +187,12 @@ func setup_indicators() -> void:
 	_status_label.pixel_size = 0.0048
 	_status_label.no_depth_test = false
 	if head_top_socket != null:
-		_status_label.position = Vector3(0.0, 0.16, 0.0)
+		_status_label_base_y = 0.30
+		_status_label.position = Vector3(0.0, _status_label_base_y, 0.0)
 		head_top_socket.add_child(_status_label)
 	else:
-		_status_label.position = Vector3(0.0, 1.00, 0.0)
+		_status_label_base_y = 1.18
+		_status_label.position = Vector3(0.0, _status_label_base_y, 0.0)
 		add_child(_status_label)
 	refresh_status_badge()
 
@@ -307,6 +310,6 @@ func _process(delta: float) -> void:
 		tail_node.rotation.y = sin(_phase * 2.2) * 0.22
 		tail_node.rotation.x = sin(_phase * 1.1) * 0.06
 
-	# Leichtes Schweben des Status-Labels
+	# Sehr ruhiges, langsames Schweben des Status-Labels über den Ohren
 	if _status_label and _status_label.visible:
-		_status_label.position.y = 0.16 + sin(_phase * 1.6) * 0.03
+		_status_label.position.y = _status_label_base_y + sin(_phase * 0.55) * 0.012
