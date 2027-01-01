@@ -190,7 +190,6 @@ func _build_ui() -> void:
 	l_tog.tooltip_text = "Aufträge ein-/ausklappen"
 	l_tog.add_theme_stylebox_override("normal", UITheme.make_box(Color(0.98, 0.98, 0.97, 0.92), UITheme.BORDER_SOFT, 8, 1, 2, 2))
 	_left_toggle_icon = UITheme.make_vector_icon("chevron_left", UITheme.ACCENT_BLUE, Vector2(16, 16))
-	_left_toggle_icon.set_anchors_preset(Control.PRESET_CENTER)
 	_left_toggle_icon.position = Vector2(5, 20)
 	l_tog.add_child(_left_toggle_icon)
 	l_tog.pressed.connect(func() -> void:
