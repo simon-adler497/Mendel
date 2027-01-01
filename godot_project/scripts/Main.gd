@@ -943,6 +943,7 @@ func _build_settings_overlay() -> void:
 			_teacher_pw_status.text = ""
 			campaign.save_state()
 			_refresh_header()
+			_refresh_left_panel()
 	)
 	v.add_child(_chk_teacher_unlock)
 
@@ -1764,6 +1765,7 @@ func _submit_teacher_password() -> void:
 		_teacher_pw_box.visible = false
 		_teacher_pw_status.text = ""
 		_refresh_header()
+		_refresh_left_panel()
 		_show_toast("Alle Kapitel wurden freigeschaltet!")
 	else:
 		AudioMgr.play_sfx("ui_click")
@@ -1836,22 +1838,33 @@ func _refresh_left_panel() -> void:
 	if campaign.game_mode != "campaign":
 		return
 
-	# Auftrags-Auswahlleiste
+	# Auftrags-Auswahlleiste (nur 1. Auftrag im Kapitel offen, weitere erst nach Abschluss des vorherigen!)
 	for ch in _order_selector_box.get_children():
 		ch.queue_free()
 	for o in campaign.get_orders_for_chapter(campaign.active_chapter_id):
 		var oid := str(o["id"])
 		var stars := int(campaign.order_stars.get(oid, 0))
+		var unlocked := campaign.is_order_unlocked(oid)
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(36, 36)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.text = "%d%s" % [int(o["number"]), ("*" if stars > 0 else "")]
+		b.disabled = not unlocked
+		b.text = ("%d%s" % [int(o["number"]), ("*" if stars > 0 else "")]) if unlocked else ""
 		b.add_theme_font_size_override("font_size", 12)
-		if oid == campaign.active_order_id:
+		if not unlocked:
+			b.add_theme_stylebox_override("disabled", UITheme.make_box(Color(0.90, 0.92, 0.94, 0.85), Color(0.76, 0.80, 0.84, 1.0), 8, 1, 2, 2))
+			var lock_ic := UITheme.make_vector_icon("lock", Color(0.50, 0.56, 0.62, 0.90), Vector2(14, 14))
+			lock_ic.set_anchors_preset(Control.PRESET_CENTER)
+			lock_ic.position = Vector2(-7, -7)
+			b.add_child(lock_ic)
+			b.tooltip_text = campaign.order_unlock_hint(oid)
+		elif oid == campaign.active_order_id:
 			UITheme.style_primary_button(b, UITheme.ACCENT_BLUE)
 		elif stars > 0:
 			b.add_theme_stylebox_override("normal", UITheme.make_box(Color(0.92, 0.98, 0.92), UITheme.ACCENT_GREEN, 8, 1, 4, 4))
 		b.pressed.connect(func() -> void:
+			if not campaign.is_order_unlocked(oid):
+				return
 			AudioMgr.play_sfx("ui_click")
 			_load_active_order(oid)
 			_refresh_all_ui()
@@ -2228,14 +2241,22 @@ func _run_smoke_test() -> void:
 	assert(_get_active_traits() == ["coat", "ears", "tail"], "Auftrag 4 muss alle 3 Merkmale anzeigen")
 	var sig4_c1: String = stage._rigs[int(creatures[0]["id"])].visual_signature
 	assert(sig4_c1.begins_with("yellow|round|"), "Auftrag 4 Honig muss gelb + runde Ohren sein (ist %s)" % sig4_c1)
-	# 8. Kapitel-Freischaltung: erst nach ALLEN 6 Aufträgen von Kapitel 1
+	# 8. Kapitel- & Auftrags-Freischaltung: nur 1. Auftrag offen, dann schrittweise!
 	campaign.reset_all_progress()
+	assert(campaign.is_order_unlocked("ord_01"), "Auftrag 1 muss offen sein")
+	assert(not campaign.is_order_unlocked("ord_02"), "Auftrag 2 muss anfangs gesperrt sein")
+	assert(not campaign.is_order_unlocked("ord_06"), "Auftrag 6 muss anfangs gesperrt sein")
 	assert(not campaign.is_chapter_unlocked(GeneticsEngine.CHAPTER_INTERMEDIATE), "Kapitel 2 muss anfangs gesperrt sein")
-	for k in range(1, 6):
+	campaign.record_order_completion("ord_01", 2)
+	assert(campaign.is_order_unlocked("ord_02"), "Nach Auftrag 1 muss Auftrag 2 frei sein")
+	assert(not campaign.is_order_unlocked("ord_03"), "Auftrag 3 muss noch gesperrt sein")
+	for k in range(2, 6):
 		campaign.record_order_completion("ord_0%d" % k, 1)
 	assert(not campaign.is_chapter_unlocked(GeneticsEngine.CHAPTER_INTERMEDIATE), "Nach 5/6 Aufträgen muss Kapitel 2 noch gesperrt sein")
 	var unlocked_now := campaign.record_order_completion("ord_06", 2)
 	assert(unlocked_now and campaign.is_chapter_unlocked(GeneticsEngine.CHAPTER_INTERMEDIATE), "Nach 6/6 Aufträgen muss Kapitel 2 freigeschaltet werden")
+	assert(campaign.is_order_unlocked("ord_07"), "Erster Auftrag in Kapitel 2 muss frei sein")
+	assert(not campaign.is_order_unlocked("ord_08"), "Zweiter Auftrag in Kapitel 2 muss noch gesperrt sein")
 	# Save sauber zurücksetzen
 	campaign.reset_all_progress()
 	print("SMOKE_TEST_OK: 12 Aufträge, 3 Kapitel, Archiv-Limit (%d/15), Punnett, Stammbaum, Reflexion, Freies Labor & Testkreuzung bestanden!" % vis_cnt)

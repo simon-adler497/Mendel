@@ -98,6 +98,32 @@ func chapter_unlock_hint(chapter_id: String) -> String:
 	return "Schließe %d Aufträge in Kapitel %d ab (%d/%d) – oder aktiviere den Lehrkraft-Schalter." % [req, prev_idx, have, req]
 
 
+func is_order_unlocked(order_id: String) -> bool:
+	if teacher_unlock_all:
+		return true
+	var order_item := get_order(order_id)
+	var ch_id := str(order_item.get("chapter", ""))
+	if not is_chapter_unlocked(ch_id):
+		return false
+	var ch_orders := get_orders_for_chapter(ch_id)
+	for i in range(ch_orders.size()):
+		if str(ch_orders[i]["id"]) == order_id:
+			if i == 0:
+				return true
+			var prev_id := str(ch_orders[i - 1]["id"])
+			return int(order_stars.get(prev_id, 0)) > 0
+	return false
+
+
+func order_unlock_hint(order_id: String) -> String:
+	var order_item := get_order(order_id)
+	var ch_orders := get_orders_for_chapter(str(order_item.get("chapter", "")))
+	for i in range(ch_orders.size()):
+		if str(ch_orders[i]["id"]) == order_id and i > 0:
+			return "Schließe zuerst Auftrag %d ab!" % int(ch_orders[i - 1]["number"])
+	return ""
+
+
 func get_total_stars() -> int:
 	var s := 0
 	for k in order_stars.keys():
